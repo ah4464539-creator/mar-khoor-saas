@@ -43,7 +43,7 @@
 .acct-h{margin:22px 0 10px}
 .cust-nav{display:flex;gap:8px}
 /* Chats (messenger) */
-.chat-list{list-style:none;margin:0;padding:0;display:grid}
+.chat-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr)}
 .chat-row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;min-height:64px}
 .mk .chat-row{color:var(--ink)}
 .chat-row:hover,.chat-row:focus-visible{background:var(--surface)}

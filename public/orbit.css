@@ -39,9 +39,9 @@
 .lp .ob-card small{display:block;font:600 13px var(--f);color:var(--stone)}
 .lp .ob-card b{display:block;font:700 17px var(--f);margin:2px 0 6px}
 .lp .ob-card span{display:block;font:14px/1.45 var(--f);color:var(--slate-2)}
-.lp .ob-tick{position:absolute;left:0;right:0;bottom:0;background:var(--night);overflow:hidden;padding:14px 0}
+.lp .ob-tick{position:absolute;left:0;right:0;bottom:0;background:var(--snow);border-top:1px solid var(--glacier);border-bottom:1px solid var(--glacier);overflow:hidden;padding:14px 0}
 .lp .ob-tick div{display:flex;gap:44px;width:max-content;animation:ob-marq 36s linear infinite}
-.lp .ob-tick span{white-space:nowrap;font:500 15px var(--f);color:var(--night-text)}
+.lp .ob-tick span{white-space:nowrap;font:500 15px var(--f);color:var(--slate-2)}
 .lp .ob-tick span::before{content:"●";color:var(--oc);margin-right:10px;transition:color .6s}
 @keyframes ob-marq{to{transform:translateX(-50%)}}
 

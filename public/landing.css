@@ -72,12 +72,12 @@
 .lp .col q{display:block;quotes:none;padding:12px 14px;border-radius:12px;background:var(--glacier);font:15px/1.45 var(--f);color:var(--slate)}
 
 /* Languages band with the markhor */
-.lp .tongues{position:relative;color:#fff;background:linear-gradient(90deg,#16232df2 0%,#16232dcc 45%,#16232d33 100%),url('/assets/approved-mountain.webp') right 30%/cover no-repeat}
+.lp .tongues{position:relative;color:var(--slate);background:linear-gradient(90deg,#fffffffa 0%,#ffffffeb 45%,#ffffff40 100%),url('/assets/approved-mountain.webp') right 30%/cover no-repeat}
 .lp .tongues .wrap{padding-top:110px;padding-bottom:110px}
-.lp .tongues h2{color:#fff}
-.lp .tongues .intro{color:#C9D6DF}
+.lp .tongues h2{color:var(--slate)}
+.lp .tongues .intro{color:var(--slate-2)}
 .lp .hellos{display:flex;flex-wrap:wrap;gap:10px;margin-top:36px;max-width:640px;padding:0;list-style:none}
-.lp .hellos li{padding:10px 16px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff2b;font:500 17px var(--f)}
+.lp .hellos li{padding:10px 16px;border-radius:999px;background:#fffffff2;border:1px solid var(--glacier);color:var(--slate);font:500 17px var(--f)}
 .lp .hellos li[lang="ur"],.lp .hellos li[lang="ar"]{font-family:'Noto Naskh Arabic','Segoe UI',serif;direction:rtl}
 
 /* Businesses: a list, not tiles */
@@ -155,7 +155,7 @@
  .lp .sec{padding:80px 0}
  .lp .demo-wrap{padding:22px}
  .lp .ptable{font-size:14px}.lp .ptable th,.lp .ptable td{padding:12px 8px}.lp .ptable .pname{font-size:19px}.lp .ptable .pfor{display:none}
- .lp .tongues{background:linear-gradient(180deg,#16232df2,#16232dcc),url('/assets/approved-mountain.webp') center/cover no-repeat}
+ .lp .tongues{background:linear-gradient(180deg,#fffffff5,#ffffffe0),url('/assets/approved-mountain.webp') center/cover no-repeat}
 }
 @media (max-width:600px){
  .lp .wrap{padding:0 18px}
