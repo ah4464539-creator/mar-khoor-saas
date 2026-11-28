@@ -24,7 +24,7 @@
   let accent = PALETTE[0];
   const readAccent = () => {
     const s = getComputedStyle(hero || document.body);
-    accent = toHex(s.getPropertyValue(hero ? '--oc' : '--ember')) || toHex(s.getPropertyValue('--accent')) || accent;
+    accent = toHex(s.getPropertyValue(hero ? '--oc' : document.body.classList.contains('platform') ? '--teal' : '--ember')) || toHex(s.getPropertyValue('--accent')) || accent;
     root.style.setProperty('--mc', accent);
   };
   readAccent(); if (hero) setInterval(readAccent, 400);

@@ -1,0 +1,57 @@
+/* Mar-Khoor dashboard side panel motion (classes added by side-motion.js). */
+.mk .side.sp{--sp:var(--ember);isolation:isolate}
+.mk.platform .side.sp{--sp:var(--teal)}
+
+/* Aura drifting behind the panel. */
+.mk .sp-aura{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.mk .sp-aura::before,.mk .sp-aura::after{content:"";position:absolute;width:260px;height:260px;border-radius:50%;filter:blur(50px);opacity:.18;background:var(--sp);animation:sp-drift 16s ease-in-out infinite alternate}
+.mk .sp-aura::before{left:-90px;bottom:8%}
+.mk .sp-aura::after{right:-110px;top:30%;background:#F08A2E;opacity:.12;animation-duration:21s;animation-direction:alternate-reverse}
+@keyframes sp-drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(60px,-90px) scale(1.2)}100%{transform:translate(20px,-200px) scale(.9)}}
+
+/* Brand and tenant. */
+.mk .side.sp .brand img{transition:transform .5s cubic-bezier(.2,1.6,.4,1)}
+.mk .side.sp .brand:hover img{transform:rotate(-12deg) scale(1.12)}
+.mk .side.sp .brand b span{display:inline-block;animation:sp-dash 3.2s ease-in-out infinite}
+@keyframes sp-dash{0%,70%,100%{transform:none}80%{transform:translateY(-3px) scaleX(1.4)}90%{transform:translateY(1px)}}
+@property --sp-a{syntax:'<angle>';inherits:false;initial-value:0deg}
+.mk .side.sp .side-tenant .avatar{position:relative;isolation:isolate}
+.mk .side.sp .side-tenant .avatar::before{content:"";position:absolute;inset:-3px;border-radius:13px;z-index:-1;background:conic-gradient(from var(--sp-a),var(--sp),#F08A2E,transparent 55%,var(--sp));animation:sp-ring 3.5s linear infinite}
+@keyframes sp-ring{to{--sp-a:360deg}}
+.mk .side.sp .side-tenant{transition:transform .3s cubic-bezier(.2,1.4,.4,1),box-shadow .3s}
+.mk .side.sp .side-tenant:hover{transform:translateY(-2px);box-shadow:0 12px 26px -16px color-mix(in srgb,var(--sp) 70%,transparent)}
+
+/* Sliding pill under the hovered link. */
+.mk .side.sp .nav{position:relative}
+.mk .sp-pill{position:absolute;left:0;top:0;z-index:0;border-radius:10px;pointer-events:none;opacity:0;background:color-mix(in srgb,var(--sp) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sp) 22%,transparent);transition:transform .42s cubic-bezier(.2,1.35,.35,1),width .42s cubic-bezier(.2,1.35,.35,1),height .3s,opacity .25s}
+.mk .sp-pill.snap{transition:none}
+.mk .sp-pill.show{opacity:1}
+.mk .sp-pill.on-current{box-shadow:0 10px 24px -12px color-mix(in srgb,var(--sp) 80%,transparent);background:transparent}
+.mk .side.sp .nav a{position:relative;z-index:1;transition:color .2s,padding .3s cubic-bezier(.2,1.4,.4,1)}
+.mk .side.sp .nav a:not([aria-current]):not(.on):hover{background:transparent;color:var(--ink)}
+@media(min-width:960px){.mk .side.sp .nav a:not([aria-current]):not(.on):hover{padding-left:18px}}
+
+/* Icons. */
+.mk .side.sp .nav a svg{transition:transform .45s cubic-bezier(.2,1.8,.4,1)}
+.mk .side.sp .nav a:hover svg{transform:scale(1.22) rotate(-10deg)}
+.mk .side.sp .nav a:active svg{transform:scale(.85)}
+.mk .side.sp .nav a[aria-current] svg,.mk .side.sp .nav a.on svg{animation:sp-breathe 2.6s ease-in-out infinite}
+@keyframes sp-breathe{50%{transform:scale(1.14)}}
+
+/* Active link: a shine sweeps across now and then. */
+.mk .side.sp .nav a[aria-current],.mk .side.sp .nav a.on{overflow:hidden}
+.mk .side.sp .nav a[aria-current]::after,.mk .side.sp .nav a.on::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,#ffffff70 50%,transparent 65%);transform:translateX(-120%);animation:sp-shine 4.5s ease-in-out infinite}
+@keyframes sp-shine{0%,60%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+
+/* Count badges pulse. */
+.mk .side.sp .nav .count:not([hidden]){animation:sp-pulse 2s ease-out infinite}
+@keyframes sp-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--sp) 55%,transparent)}70%,100%{box-shadow:0 0 0 8px transparent}}
+
+/* Entrance: links and labels slide in one after another. */
+.mk .side.sp .nav.sp-enter a,.mk .side.sp .nav.sp-enter .nav-label{animation:sp-in .55s cubic-bezier(.2,1.2,.3,1) both;animation-delay:calc(var(--si,0) * 35ms)}
+@keyframes sp-in{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+
+@media (prefers-reduced-motion:reduce){
+ .mk .sp-aura{display:none}
+ .mk .side.sp *,.mk .side.sp *::before,.mk .side.sp *::after{animation:none!important;transition:none!important}
+}
