@@ -1,4 +1,4 @@
-/* Mar-Khoor homepage motion layer (driven by motion.js). --mc is the live hero accent. */
+/* Mar-Khoor motion layer for every page (driven by motion.js). --mc is the live accent. */
 :root{--mc:#E8590C}
 .mt-progress{position:fixed;left:0;top:0;right:0;height:3px;z-index:10001;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--mc),#F08A2E);pointer-events:none;transition:background .6s}
 .mt-canvas{position:fixed;inset:0;width:100vw;height:100vh;z-index:9998;pointer-events:none}
@@ -6,24 +6,25 @@
 /* Cursor: exact dot, trailing ring, soft aura tinting the page under it. */
 .mt-dot,.mt-ring,.mt-aura{position:fixed;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .3s}
 .mt-live .mt-dot,.mt-live .mt-ring,.mt-live .mt-aura{opacity:1}
+.mt-live.mt-text .mt-dot,.mt-live.mt-text .mt-ring{opacity:0}
 .mt-dot{z-index:10000;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--mc)}
 .mt-ring{z-index:10000;width:36px;height:36px;margin:-18px 0 0 -18px}
 .mt-ring::before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--mc);opacity:.55;transition:transform .35s cubic-bezier(.2,1.4,.4,1),background .3s,opacity .3s,border-color .6s}
 .mt-hot .mt-ring::before{transform:scale(1.7);background:color-mix(in srgb,var(--mc) 12%,transparent);opacity:.9}
 .mt-press .mt-ring::before{transform:scale(.7)}
 .mt-hot .mt-dot{transform:scale(.5)}
-.mt-aura{z-index:9997;width:560px;height:560px;margin:-280px 0 0 -280px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--mc) 16%,transparent),transparent 62%);mix-blend-mode:multiply}
+.mt-aura{z-index:9997;width:560px;height:560px;margin:-280px 0 0 -280px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--mc) 15%,transparent),transparent 62%);mix-blend-mode:multiply}
 .mt-cursor.mt-live,.mt-cursor.mt-live body,.mt-cursor.mt-live a,.mt-cursor.mt-live button,.mt-cursor.mt-live summary,.mt-cursor.mt-live label{cursor:none}
-.mt-cursor input,.mt-cursor textarea,.mt-cursor select{cursor:auto}
+.mt-cursor input,.mt-cursor textarea,.mt-cursor select,.mt-cursor [contenteditable="true"]{cursor:auto}
 
-/* Cards: light spot under the cursor (tilt is set inline by motion.js). */
-.lp .mt-card.mt-card{background-image:radial-gradient(260px circle at var(--mx,-400px) var(--my,-400px),color-mix(in srgb,var(--mc) 13%,transparent),transparent 70%);will-change:transform}
-.lp .chc.mt-card::after{background:radial-gradient(280px circle at var(--mx,-400px) var(--my,-400px),color-mix(in srgb,var(--mc) 14%,transparent),transparent 70%),var(--surface)}
-.lp .mt-card:hover{box-shadow:0 22px 50px -22px color-mix(in srgb,var(--mc) 45%,transparent)}
+/* Cards: a light spot laid over the hovered card (tilt is set inline by motion.js). */
+.mt-spot{position:fixed;z-index:9996;pointer-events:none;opacity:0;transition:opacity .3s;mix-blend-mode:multiply;background:radial-gradient(280px circle at var(--sx,-400px) var(--sy,-400px),color-mix(in srgb,var(--mc) 16%,transparent),transparent 70%)}
+.mt-spot.on{opacity:1}
+.mt-lift{box-shadow:0 22px 50px -24px color-mix(in srgb,var(--mc) 45%,transparent)!important;will-change:transform}
 
 /* Magnetic buttons and chips: keep their own transitions, add a springy translate. */
-.lp .mt-mag.mt-mag{transition:translate .35s cubic-bezier(.2,1.6,.4,1),background .2s,border-color .2s,color .2s,box-shadow .25s,opacity .6s ease calc(var(--ri,0) * 110ms),transform .8s cubic-bezier(.2,1.1,.3,1) calc(var(--ri,0) * 110ms)}
-.lp .b.mt-mag:hover{box-shadow:0 10px 26px -10px color-mix(in srgb,var(--mc) 70%,transparent)}
+.mt-mag.mt-mag.mt-mag{transition:translate .35s cubic-bezier(.2,1.6,.4,1),background .2s,background-color .2s,border-color .2s,color .2s,box-shadow .25s,opacity .6s ease calc(var(--ri,0) * 110ms),transform .8s cubic-bezier(.2,1.1,.3,1) calc(var(--ri,0) * 110ms)}
+.mt-mag:is(.b,.btn,.ct-button):hover{box-shadow:0 10px 26px -10px color-mix(in srgb,var(--mc) 70%,transparent)}
 .lp .hellos li.mt-mag:hover{border-color:var(--mc);color:var(--mc)}
 
-@media (prefers-reduced-motion:reduce){.mt-progress,.mt-canvas,.mt-dot,.mt-ring,.mt-aura{display:none}}
+@media (prefers-reduced-motion:reduce){.mt-progress,.mt-canvas,.mt-dot,.mt-ring,.mt-aura,.mt-spot{display:none}}
