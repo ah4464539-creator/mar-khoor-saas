@@ -56,6 +56,7 @@
       ['.tongues h2, .tongues .intro'], ['.tongues .hellos li', 'rv-pop'],
       ['#businesses h2, #businesses .intro'], ['#businesses .biz a', 'rv-side'],
       ['#demo .demo-wrap'],
+      ['#flow h2, #flow .intro'], ['#flow .fl-s'],
       ['#how-it-works h2'], ['#how-it-works .steps li'],
       ['#plans h2, #plans .intro'], ['#plans .ptable-wrap'], ['#plans .tools-title'], ['#plans .tools a'],
       ['#faq h2'], ['#faq .faq details'],

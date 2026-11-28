@@ -1,0 +1,174 @@
+/* Mar-Khoor homepage motion graphics: business icons, step scenes, the message-to-kitchen
+   walkthrough, floating greetings, background shapes. Scenes play while on screen (.play from
+   graphics.js); with reduced motion every graphic shows its final, still state. */
+.lp{--g-rest:#E8590C;--g-clinic:#0B7285;--g-salon:#C2255C;--g-hotel:#5F3DC4;--g-wa:#25A85A;--g-ph:#2F6FD6}
+
+/* ---------- Background shapes (added by graphics.js) ---------- */
+.lp .has-shapes{position:relative;overflow:hidden}
+.lp .has-shapes > .wrap,.lp .has-shapes > .demo-wrap{position:relative;z-index:1}
+.lp .g-shapes{position:absolute;inset:0;z-index:0;pointer-events:none}
+.lp .g-blob{position:absolute;border-radius:50%;filter:blur(40px);opacity:.22;animation:g-float 18s ease-in-out infinite alternate}
+.lp .g-ring{position:absolute;border-radius:50%;border:2px dashed currentColor;opacity:.16;animation:g-spin 40s linear infinite}
+.lp .g-dot{position:absolute;width:10px;height:10px;border-radius:50%;background:currentColor;opacity:.25;animation:g-bob 7s ease-in-out infinite}
+@keyframes g-float{0%{transform:translate(0,0) scale(1)}50%{transform:translate(40px,-30px) scale(1.12)}100%{transform:translate(-30px,25px) scale(.95)}}
+@keyframes g-spin{to{transform:rotate(360deg)}}
+@keyframes g-bob{50%{transform:translateY(-22px)}}
+
+/* ---------- Business row icons ---------- */
+.lp .biz a{grid-template-columns:48px 200px 1fr auto}
+.lp .bz-ico{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 12%,#fff);color:var(--c);transition:transform .4s cubic-bezier(.2,1.6,.4,1)}
+.lp .bz-restaurant{--c:var(--g-rest)}.lp .bz-clinic{--c:var(--g-clinic)}.lp .bz-salon{--c:var(--g-salon)}.lp .bz-hotel{--c:var(--g-hotel)}
+.lp .bz-ico svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.lp .biz a:hover .bz-ico{transform:scale(1.15) rotate(-6deg)}
+.lp .biz a:hover h3{color:var(--c)}
+.lp .bz-steam{animation:bz-steam 2.2s ease-in infinite;opacity:0}
+.lp .bz-steam.s2{animation-delay:.7s}.lp .bz-steam.s3{animation-delay:1.4s}
+@keyframes bz-steam{0%{opacity:0;transform:translateY(4px)}35%{opacity:.9}100%{opacity:0;transform:translateY(-6px)}}
+.lp .bz-lid{animation:bz-lid 2.2s ease-in-out infinite}
+@keyframes bz-lid{0%,80%,100%{transform:none}88%{transform:translateY(-2px) rotate(-4deg)}}
+.lp .bz-heart{transform-origin:16px 17px;animation:bz-beat 1.3s ease-in-out infinite}
+@keyframes bz-beat{0%,40%,100%{transform:scale(1)}15%{transform:scale(1.12)}30%{transform:scale(.96)}}
+.lp .bz-ecg{stroke-dasharray:40;stroke-dashoffset:40;animation:bz-ecg 1.3s linear infinite}
+@keyframes bz-ecg{to{stroke-dashoffset:-40}}
+.lp .bz-blade{transform-origin:16px 16px;animation:bz-snip 1.1s ease-in-out infinite}
+.lp .bz-blade.b{animation-name:bz-snip2}
+@keyframes bz-snip{50%{transform:rotate(14deg)}}
+@keyframes bz-snip2{50%{transform:rotate(-14deg)}}
+.lp .bz-key{transform-origin:10px 16px;animation:bz-turn 2.4s ease-in-out infinite}
+@keyframes bz-turn{0%,55%,100%{transform:none}70%{transform:rotate(-30deg)}85%{transform:rotate(8deg)}}
+.lp .bz-spark{transform-origin:24px 7px;animation:bz-spark 2.4s ease-in-out infinite}
+@keyframes bz-spark{0%,60%{opacity:0;transform:scale(.3)}75%{opacity:1;transform:scale(1.2)}100%{opacity:0;transform:scale(.6)}}
+
+/* ---------- Step scenes ---------- */
+.lp .st-art{margin:0 0 16px;border-radius:18px;background:linear-gradient(160deg,color-mix(in srgb,var(--ember) 8%,#fff),#fff);border:1px solid var(--glacier);padding:10px}
+.lp .st-art svg{display:block;width:100%;height:auto}
+.lp .st-art *{animation-play-state:paused}
+.lp .st-art.play *{animation-play-state:running}
+.lp .st-win{fill:#fff;stroke:var(--line-strong);stroke-width:1.5}
+.lp .st-dotc{fill:var(--line-strong)}
+.lp .st-field{fill:#fff;stroke:var(--line-strong);stroke-width:1.5}
+.lp .st-type{stroke:var(--ember);stroke-width:4;stroke-linecap:round;stroke-dasharray:120;stroke-dashoffset:120;animation:st-type 6s ease-out infinite}
+.lp .st-type.t2{animation-name:st-type2}
+@keyframes st-type{0%,8%{stroke-dashoffset:120}30%,100%{stroke-dashoffset:0}}
+@keyframes st-type2{0%,30%{stroke-dashoffset:120}50%,100%{stroke-dashoffset:0}}
+.lp .st-btn{fill:var(--ember);transform-origin:76px 108px;animation:st-press 6s ease-in-out infinite}
+@keyframes st-press{0%,62%,72%,100%{transform:none}67%{transform:scale(.9)}}
+.lp .st-ok{fill:var(--g-wa);transform-origin:196px 108px;transform:scale(0);animation:st-pop 6s cubic-bezier(.2,1.6,.4,1) infinite}
+.lp .st-tick{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:22;stroke-dashoffset:22;animation:st-tick 6s ease-out infinite}
+@keyframes st-pop{0%,70%{transform:scale(0)}78%,100%{transform:scale(1)}}
+@keyframes st-tick{0%,76%{stroke-dashoffset:22}86%,100%{stroke-dashoffset:0}}
+.lp .st-cur{fill:var(--slate);stroke:#fff;stroke-width:1;animation:st-cur 6s ease-in-out infinite}
+@keyframes st-cur{0%{transform:translate(200px,30px)}10%{transform:translate(150px,50px)}30%{transform:translate(150px,52px)}40%{transform:translate(120px,76px)}55%{transform:translate(90px,100px)}62%,72%{transform:translate(80px,106px)}90%,100%{transform:translate(200px,30px)}}
+.lp .st-row{opacity:0;animation:st-row 6s cubic-bezier(.2,1.2,.3,1) infinite}
+.lp .st-row circle{fill:color-mix(in srgb,var(--ember) 30%,#fff)}
+.lp .st-row rect{fill:var(--line-strong)}
+.lp .st-row .st-price{fill:color-mix(in srgb,var(--ember) 80%,#fff)}
+.lp .st-row.r2{animation-name:st-row2}.lp .st-row.r3{animation-name:st-row3}
+@keyframes st-row{0%{opacity:0;transform:translateX(-24px)}10%,100%{opacity:1;transform:none}}
+@keyframes st-row2{0%,14%{opacity:0;transform:translateX(-24px)}24%,100%{opacity:1;transform:none}}
+@keyframes st-row3{0%,28%{opacity:0;transform:translateX(-24px)}38%,100%{opacity:1;transform:none}}
+.lp .st-link{fill:none;stroke:var(--line-strong);stroke-width:2.5;stroke-dasharray:5 6;animation:st-flow 1s linear infinite}
+@keyframes st-flow{to{stroke-dashoffset:-22}}
+.lp .st-plug{transform-box:fill-box;transform-origin:center;animation:st-plug 6s cubic-bezier(.2,1.6,.4,1) infinite}
+.lp .st-plug.wa{fill:var(--g-wa)}.lp .st-plug.ph{fill:var(--g-ph);animation-name:st-plug2}
+.lp .st-plug-i{fill:#fff}
+@keyframes st-plug{0%,45%{transform:scale(.4);opacity:.3}55%,100%{transform:scale(1);opacity:1}}
+@keyframes st-plug2{0%,58%{transform:scale(.4);opacity:.3}68%,100%{transform:scale(1);opacity:1}}
+.lp .st-bub,.lp .st-bubtx,.lp .st-ticket,.lp .st-coin{transform-box:fill-box}
+.lp .st-bub.in{fill:var(--glacier);transform-origin:left center;animation:st-b1 6s cubic-bezier(.2,1.5,.4,1) infinite}
+.lp .st-bub.out{fill:var(--ember);transform-origin:right center;animation:st-b2 6s cubic-bezier(.2,1.5,.4,1) infinite}
+.lp .st-bubtx{fill:var(--line-strong);animation:st-b1 6s cubic-bezier(.2,1.5,.4,1) infinite;transform-origin:left center}
+.lp .st-bubtx.w{fill:#ffffffcc;animation-name:st-b2;transform-origin:right center}
+@keyframes st-b1{0%,4%{transform:scale(0);opacity:0}14%,100%{transform:none;opacity:1}}
+@keyframes st-b2{0%,24%{transform:scale(0);opacity:0}34%,100%{transform:none;opacity:1}}
+.lp .st-ticket rect:first-child{fill:#fff;stroke:var(--line-strong);stroke-width:1.5}
+.lp .st-ticket circle{fill:var(--g-wa)}
+.lp .st-ticket path{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.lp .st-tl{fill:var(--slate)}.lp .st-tl.s{fill:var(--line-strong)}
+.lp .st-ticket{animation:st-tk 6s cubic-bezier(.2,1.3,.3,1) infinite}
+@keyframes st-tk{0%,44%{transform:translateY(30px);opacity:0}56%,100%{transform:none;opacity:1}}
+.lp .st-coin circle{fill:#F2B705;stroke:#D99A00;stroke-width:2}
+.lp .st-coin text{font:700 12px var(--f);fill:#7A5300}
+.lp .st-coin{transform-origin:center;animation:st-coin 6s cubic-bezier(.2,1.6,.4,1) infinite}
+@keyframes st-coin{0%,62%{transform:translateY(-40px) scale(.4);opacity:0}72%{transform:translateY(4px) scale(1.1);opacity:1}80%,100%{transform:none;opacity:1}}
+
+/* ---------- Message-to-kitchen walkthrough ---------- */
+.lp .flow{background:linear-gradient(180deg,#fff,color-mix(in srgb,var(--ember) 5%,#fff))}
+.lp .fl{position:relative;margin-top:52px}
+.lp .fl-rail{position:absolute;left:10%;right:10%;top:62px;height:3px;border-radius:3px;background:repeating-linear-gradient(90deg,var(--line-strong) 0 8px,transparent 8px 16px)}
+.lp .fl-dot{position:absolute;top:50%;left:0;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--ember);box-shadow:0 0 0 6px color-mix(in srgb,var(--ember) 22%,transparent),0 0 24px var(--ember);animation:fl-dot 10s cubic-bezier(.6,0,.4,1) infinite}
+@keyframes fl-dot{0%,8%{left:0}20%,28%{left:25%}40%,48%{left:50%}60%,68%{left:75%}80%,100%{left:100%}}
+.lp .fl-steps{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:18px;margin:0;padding:0;list-style:none}
+.lp .fl-s{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:0 4px 18px;border-radius:20px;animation:fl-on 10s ease-in-out infinite;animation-delay:calc(var(--k) * 2s)}
+.lp .fl-s b{font:700 18px var(--f);margin-top:10px}
+.lp .fl-s > span{font:15px/1.5 var(--f);color:var(--slate-2)}
+@keyframes fl-on{0%{background:transparent}4%,18%{background:#fff;box-shadow:0 18px 40px -22px color-mix(in srgb,var(--ember) 60%,transparent)}24%,100%{background:transparent;box-shadow:none}}
+.lp .fl-art{position:relative;width:124px;height:124px;border-radius:30px;background:#fff;border:1.5px solid var(--glacier);display:grid;place-items:center;overflow:hidden;animation:fl-art 10s ease-in-out infinite;animation-delay:calc(var(--k) * 2s)}
+@keyframes fl-art{0%,22%,100%{transform:none;border-color:var(--glacier)}5%,17%{transform:translateY(-6px) scale(1.06);border-color:var(--ember)}}
+.lp .fl-art *,.lp .fl-dot,.lp .fl-s,.lp .fl-art{animation-play-state:paused}
+.lp .fl.play .fl-art *,.lp .fl.play .fl-dot,.lp .fl.play .fl-s,.lp .fl.play .fl-art{animation-play-state:running}
+/* 1 phone typing */
+.lp .fl-phone{background:linear-gradient(180deg,#E8F7EE,#fff)}
+.lp .fl-type{max-width:100px;padding:7px 9px;border-radius:12px 12px 12px 3px;background:#fff;box-shadow:0 2px 6px #0000001a;font:600 11.5px/1.3 var(--f);color:var(--slate);text-align:left;clip-path:inset(0 100% 0 0);animation:fl-type 10s steps(28,end) infinite}
+@keyframes fl-type{0%{clip-path:inset(0 100% 0 0)}14%,100%{clip-path:inset(0 0 0 0)}}
+/* 2 AI core */
+.lp .fl-ai img{position:relative;z-index:1;border-radius:12px;animation:fl-core 10s ease-in-out infinite;animation-delay:2s}
+.lp .fl-ai i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;border:2px solid var(--ember);opacity:0;animation:fl-ping 10s ease-out infinite;animation-delay:2s}
+.lp .fl-ai i + i{animation-delay:2.5s}
+@keyframes fl-core{0%,20%,100%{transform:none}6%,14%{transform:scale(1.12) rotate(-4deg)}}
+@keyframes fl-ping{0%{opacity:.8;transform:scale(1)}12%{opacity:0;transform:scale(2.2)}100%{opacity:0;transform:scale(2.2)}}
+/* 3 confirmed */
+.lp .fl-ok{gap:2px;align-content:center}
+.lp .fl-ok svg{width:52px;height:52px}
+.lp .fl-ok circle{fill:var(--g-wa);transform-origin:center;transform-box:fill-box;animation:fl-okc 10s cubic-bezier(.2,1.6,.4,1) infinite;animation-delay:4s}
+.lp .fl-ok path{fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30;stroke-dashoffset:30;animation:fl-okp 10s ease-out infinite;animation-delay:4s}
+.lp .fl-ok small{font:700 12px var(--f);color:var(--slate-2)}
+@keyframes fl-okc{0%{transform:scale(.3)}6%,100%{transform:scale(1)}}
+@keyframes fl-okp{0%,4%{stroke-dashoffset:30}12%,100%{stroke-dashoffset:0}}
+/* 4 kitchen printer */
+.lp .fl-print{align-content:start;padding-top:26px}
+.lp .fl-slot{display:block;width:84px;height:16px;border-radius:8px;background:var(--slate);position:relative;z-index:1}
+.lp .fl-paper{display:flex;flex-direction:column;gap:6px;width:64px;margin:-4px auto 0;padding:12px 8px 10px;background:#fff;border:1.5px solid var(--line-strong);border-top:0;border-radius:0 0 6px 6px;transform:translateY(-70px);animation:fl-paper 10s cubic-bezier(.3,1.2,.4,1) infinite;animation-delay:6s}
+.lp .fl-paper i{display:block;height:5px;border-radius:3px;background:var(--line-strong)}
+.lp .fl-paper i:first-child{background:var(--ember);width:70%}
+@keyframes fl-paper{0%{transform:translateY(-70px)}12%,100%{transform:none}}
+/* 5 delivery */
+.lp .fl-ride{background:linear-gradient(180deg,#EEF4FF,#fff)}
+.lp .fl-road{position:absolute;left:12px;right:12px;bottom:34px;height:3px;background:repeating-linear-gradient(90deg,var(--line-strong) 0 10px,transparent 10px 18px);animation:fl-road .6s linear infinite}
+@keyframes fl-road{to{background-position:-18px 0}}
+.lp .fl-bike{font-size:40px;line-height:1;transform:translateX(-30px) scaleX(-1);animation:fl-bike 10s ease-in-out infinite;animation-delay:8s}
+@keyframes fl-bike{0%{transform:translateX(-60px) scaleX(-1)}8%{transform:translateX(0) scaleX(-1)}14%,18%{transform:translateX(6px) translateY(-2px) scaleX(-1)}24%,100%{transform:translateX(70px) scaleX(-1)}}
+
+/* ---------- Floating greetings over the mountains ---------- */
+.lp .tongues{overflow:hidden}
+.lp .tg-float{position:absolute;inset:0;pointer-events:none;z-index:0}
+.lp .tongues .wrap{position:relative;z-index:1}
+.lp .tg-float span{position:absolute;bottom:-60px;padding:9px 15px;border-radius:18px 18px 18px 4px;background:#ffffffd9;border:1px solid var(--glacier);box-shadow:0 10px 24px -14px #12131a66;font:600 15px var(--f);color:var(--slate);white-space:nowrap;animation:tg-up 14s linear infinite;opacity:0}
+@keyframes tg-up{0%{transform:translateY(0) scale(.85);opacity:0}10%{opacity:1}85%{opacity:1}100%{transform:translateY(-640px) scale(1);opacity:0}}
+
+/* ---------- Count-up ---------- */
+.lp .g-counting{font-variant-numeric:tabular-nums}
+
+@media (max-width:900px){
+ .lp .biz a{grid-template-columns:1fr}
+ .lp .fl-rail{left:61px;right:auto;top:30px;bottom:30px;width:3px;height:auto;background:repeating-linear-gradient(180deg,var(--line-strong) 0 8px,transparent 8px 16px)}
+ .lp .fl-dot{left:50%;top:0;margin:-8px 0 0 -8px;animation-name:fl-dot-v}
+ @keyframes fl-dot-v{0%,8%{top:0}20%,28%{top:25%}40%,48%{top:50%}60%,68%{top:75%}80%,100%{top:100%}}
+ .lp .fl-steps{grid-template-columns:1fr;gap:14px}
+ .lp .fl-s{display:grid;grid-template-columns:124px 1fr;grid-template-rows:auto 1fr;column-gap:18px;align-items:start;text-align:left;padding:10px}
+ .lp .fl-art{grid-row:1 / span 2}
+ .lp .fl-s b{margin-top:30px}
+ .lp .tg-float{display:none}
+}
+@media (max-width:600px){.lp .fl-s{grid-template-columns:96px 1fr}.lp .fl-art{width:96px;height:96px;border-radius:24px}.lp .fl-rail{left:57px}.lp .fl-type{font-size:10px;max-width:80px}}
+
+@media (prefers-reduced-motion:reduce){
+ .lp .g-shapes,.lp .tg-float{display:none}
+ .lp .bz-ico *,.lp .st-art *,.lp .fl *,.lp .fl-s,.lp .fl-art{animation:none!important}
+ .lp .bz-steam{opacity:.8}
+ .lp .st-type,.lp .st-tick,.lp .bz-ecg,.lp .fl-ok path{stroke-dashoffset:0}
+ .lp .st-ok,.lp .st-row,.lp .st-plug,.lp .st-bub,.lp .st-bubtx,.lp .st-ticket,.lp .st-coin{transform:none;opacity:1}
+ .lp .st-cur{transform:translate(80px,106px)}
+ .lp .fl-type{clip-path:none}.lp .fl-paper{transform:none}.lp .fl-bike{transform:scaleX(-1)}
+ .lp .fl-dot{display:none}
+}

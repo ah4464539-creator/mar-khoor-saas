@@ -53,7 +53,7 @@
   addEventListener('pointerdown', e => { emit(e.clientX, e.clientY, 26, 7, 46, 4); rings.push({ x: e.clientX, y: e.clientY, t: 0 }); }, { passive: true });
 
   // Cursor, cards and magnets (mouse only).
-  const CARDS = '.chc, .biz a, .steps li, .tools a, .demo-wrap, .faq details, .ptable-wrap, .card, .overview-tile, .biz-type, .ct-card, .ab-panel, .ab-steps > *, .ab-principles > *, .billing-plan, .site-template-option, .cust-card, .cust-item, .book-card, .book-slot, .book-cat, .pay-option, .plans > *, .chat-row';
+  const CARDS = '.chc, .biz a, .steps li, .tools a, .demo-wrap, .faq details, .ptable-wrap, .card, .overview-tile, .biz-type, .ct-card, .ab-panel, .ab-steps > *, .ab-principles > *, .billing-plan, .site-template-option, .cust-card, .cust-item, .book-card, .book-slot, .book-cat, .pay-option, .plans > *, .chat-row, .fl-s';
   const MAGS = '.b, .btn, .ct-button, .ob-tabs button, .hellos li, .topbar nav a, .demo-tab';
   const HOT = 'a, button, summary, select, label, [role="button"], ' + CARDS;
   const FIELDS = 'input, textarea, select, table, iframe, canvas, [contenteditable="true"]';
