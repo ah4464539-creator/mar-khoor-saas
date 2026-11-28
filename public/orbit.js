@@ -49,6 +49,26 @@
     if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
   }), { threshold: 0.2 });
   document.querySelectorAll('#channels h2, #channels .chc').forEach(n => io.observe(n));
+  // Every later section: headings, intros and cards rise in (one after another) as they scroll into view.
+  // Classes are added here, so without JavaScript or with reduced motion everything simply shows.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const groups = [
+      ['.tongues h2, .tongues .intro'], ['.tongues .hellos li', 'rv-pop'],
+      ['#businesses h2, #businesses .intro'], ['#businesses .biz a', 'rv-side'],
+      ['#demo .demo-wrap'],
+      ['#how-it-works h2'], ['#how-it-works .steps li'],
+      ['#plans h2, #plans .intro'], ['#plans .ptable-wrap'], ['#plans .tools-title'], ['#plans .tools a'],
+      ['#faq h2'], ['#faq .faq details'],
+      ['#about h2'], ['#about .wrap > div'],
+    ];
+    const rv = new IntersectionObserver(entries => entries.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add('in'); rv.unobserve(e.target); }
+    }), { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+    for (const [selector, variant] of groups) document.querySelectorAll(selector).forEach((n, i) => {
+      n.classList.add('rv'); if (variant) n.classList.add(variant);
+      n.style.setProperty('--ri', Math.min(i, 8)); rv.observe(n);
+    });
+  }
   const clock = document.getElementById('ch-clock');
   if (clock) { let s = 0; setInterval(() => { s = (s + 1) % 60; clock.textContent = '00:' + String(s).padStart(2, '0'); }, 1000); }
 })();
