@@ -209,3 +209,50 @@
 .lp #plans.os-on h2{font-size:clamp(30px,3.2vw,44px);max-width:70%}
 .lp #plans.os-on .ptable{margin-top:18px}
 .lp #plans.os-on .ptable th,.lp #plans.os-on .ptable td{padding-top:10px;padding-bottom:10px}
+
+/* Phones and tablets: the same orbit story, laid out for a narrow screen. */
+@media (max-width:960px){
+ .lp .ox-on .ox-orbit{width:min(52vw,27vh,440px)}
+ .lp .ox-mini{scale:.6}
+ .lp .ox-on .ox-card p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+ .lp .ox-on .ox-wrap,.lp .cx-on .cx-wrap,.lp .os-on > .os-stick > .wrap{padding-top:78px;padding-bottom:18px}
+ .lp .ox-on .ox-head h2,.lp .cx-on h2,.lp .os-on h2{font-size:clamp(24px,6.4vw,32px);line-height:1.1}
+ .lp .ox-on .ox-head .intro,.lp .cx-on .intro,.lp .os-on .intro{font-size:14px;line-height:1.45;margin-top:6px}
+ .lp .ox-on .ox-stage{margin-top:10px}
+ .lp .ox-on .ox-card{width:calc(50% - 5px);padding:11px 12px;gap:4px;border-radius:16px;border-top-width:4px}
+ .lp .ox-on .ox-card .bz-ico{display:none}
+ .lp .ox-on .ox-card h3{font-size:15px}
+ .lp .ox-on .ox-card p{font-size:12px;line-height:1.35}
+ .lp .ox-on .ox-card .go{font-size:12.5px}
+ .lp .ox-on .ox-card:nth-of-type(1),.lp .ox-on .ox-card:nth-of-type(2){top:0}
+ .lp .ox-on .ox-card:nth-of-type(3),.lp .ox-on .ox-card:nth-of-type(4){bottom:0}
+ .lp .cx-on .chx{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:auto}
+ .lp .cx-on .chc{padding:12px 14px;border-radius:16px}
+ .lp .cx-on .chc::after{border-radius:14px}
+ .lp .cx-on .chc .ch-demo{display:none}
+ .lp .cx-on .chc .ch-ico{transform:scale(.7);transform-origin:left top;margin-bottom:-14px}
+ .lp .cx-on .chc h3{font-size:17px;margin:4px 0 4px}
+ .lp .cx-on .chc p{font-size:13px;line-height:1.4}
+ .lp .os-on .fl{margin-top:auto}
+ .lp .os-on .fl-rail{display:none}
+ .lp .os-on .fl-steps{gap:8px}
+ .lp .os-on .fl-s{grid-template-columns:58px 1fr;column-gap:12px}
+ .lp .os-on .fl-s .fl-art{width:58px;height:58px;border-radius:16px}
+ .lp .os-on .fl-s b{margin-top:6px;font-size:15px}
+ .lp .os-on .fl-s span{font-size:12.5px}
+ .lp .os-on .steps{gap:12px;grid-template-columns:minmax(0,1fr)}
+ .lp .os-on .steps .st-art{display:none}
+ .lp .os-on .steps li::before{font-size:28px;margin-bottom:4px}
+ .lp .os-on .steps h3{font-size:17px;margin-bottom:4px}
+ .lp .os-on .steps p{font-size:13px;line-height:1.4;margin:0}
+ .lp #plans.os-on .ptable{min-width:0;font-size:11.5px;table-layout:fixed}
+ .lp #plans.os-on .ptable thead th:first-child{width:24%}
+ .lp #plans.os-on .ptable .flag{font-size:10px;padding:2px 6px}
+ .lp #plans.os-on .ptable th,.lp #plans.os-on .ptable td{padding:8px 5px}
+ .lp #plans.os-on .ptable .pname{font-size:15px}
+ .lp #plans.os-on .ptable .b-sm{padding:0 8px;font-size:11px;height:32px}
+ .lp #plans.os-on h2{max-width:72%}
+ .lp .os-on .tools{grid-template-columns:minmax(0,1fr)}
+ .lp .ox-mini-step .ox-art .st-art{width:110px}
+ .lp .ox-mini-flow .ox-art .fl-art{width:64px;height:64px}
+}

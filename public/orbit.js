@@ -78,7 +78,7 @@
   const clock = document.getElementById('ch-clock');
   if (clock) { let s = 0; setInterval(() => { s = (s + 1) % 60; clock.textContent = '00:' + String(s).padStart(2, '0'); }, 1000); }
 
-  // Scroll story, wide screens with motion allowed. One orbit travels down the page:
+  // Scroll story, on every screen size with motion allowed. One orbit travels down the page:
   //  1. As soon as the page scrolls it takes over from the hero orbit (same core, ring and planets in
   //     the same places) and comes down to the business types section, planets gliding to the corners.
   //  2. That section stays pinned: a halo opens and each kind of business comes out beside its planet,
@@ -87,13 +87,13 @@
   //     down with the page, that section's things come out of its core and turn round it while the
   //     section stays pinned, then the orbit steps aside and each one flies out into its place on the
   //     page. After the last section the orbit scrolls away with the page.
-  // Elsewhere (phones, reduced motion) every section simply shows in order.
+  // With reduced motion every section simply shows in order.
   const ox = document.getElementById('businesses'), cx = document.getElementById('channels');
   if (ox && cx) {
     const svgNS2 = 'http://www.w3.org/2000/svg';
     const stage = ox.querySelector('.ox-stage'), orbit = ox.querySelector('.ox-orbit'), head = ox.querySelector('.ox-head');
     const halo = ox.querySelector('.ox-ring-2'), heroCore = sys.querySelector('.ob-core');
-    const wide = matchMedia('(min-width: 961px)'), still = matchMedia('(prefers-reduced-motion: reduce)');
+    const wide = matchMedia('(min-width: 1px)'), still = matchMedia('(prefers-reduced-motion: reduce)'); // every screen size; phones get their own layout in orbit.css
     const DIRS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
     const GOAL = [315, 45, 225, 135]; // degrees clockwise from the top: top left, top right, bottom left, bottom right
     const R = 238; // planet distance from the centre, in planet widths (ring radius 50% / planet 21%)
