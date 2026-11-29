@@ -65,11 +65,8 @@ test('schema is additive and pages load the switcher', () => {
   assert.ok(!/innerHTML/.test(client));
 });
 
-test('landing page has the animated demos', () => {
-  const page = readFileSync('public/index.html', 'utf8');
-  assert.match(page, /id="demo"/);
-  assert.match(page, /\/demo\.js\?v=/);
-  for (const tab of ['calling', 'whatsapp', 'assistant']) assert.match(page, new RegExp('data-demo="' + tab + '"'));
+// The "Hear it take an order" demo is off the landing page for now; demo.js stays ready to bring back.
+test('demo script stays safe while it is off the landing page', () => {
   const demo = readFileSync('public/demo.js', 'utf8');
   assert.ok(!/innerHTML/.test(demo));
   assert.match(demo, /femaleVoice/);

@@ -64,8 +64,6 @@
   // Classes are added here, so without JavaScript or with reduced motion everything simply shows.
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const groups = [
-      ['.tongues h2, .tongues .intro'], ['.tongues .hellos li', 'rv-pop'],
-      ['#demo .demo-wrap'],
       ['#flow h2, #flow .intro'], ['#flow .fl-s'],
       ['#how-it-works h2'], ['#how-it-works .steps li'],
       ['#plans h2, #plans .intro'], ['#plans .ptable-wrap'], ['#plans .tools-title'], ['#plans .tools a'],
@@ -83,17 +81,22 @@
   const clock = document.getElementById('ch-clock');
   if (clock) { let s = 0; setInterval(() => { s = (s + 1) % 60; clock.textContent = '00:' + String(s).padStart(2, '0'); }, 1000); }
 
-  // Scroll scene, wide screens with motion allowed. The business types section sits right below
-  // the hero. As soon as the page scrolls, a copy of the hero orbit (same core, ring and planets, in the
-  // same places) takes over from it and travels down to the middle of that section, its planets
-  // gliding to the four corners on the way. The section then stays pinned while the orbit opens up
-  // and each kind of business comes out beside its planet; afterwards the page scrolls on as usual.
-  // Elsewhere (phones, reduced motion) the section simply shows in order.
-  const ox = document.getElementById('businesses');
-  if (ox) {
+  // Scroll story, wide screens with motion allowed. One orbit travels down the page:
+  //  1. As soon as the page scrolls it takes over from the hero orbit (same core, ring and planets in
+  //     the same places) and comes down to the business types section, planets gliding to the corners.
+  //  2. That section stays pinned: a halo opens and each kind of business comes out beside its planet,
+  //     then goes back in.
+  //  3. While the page moves on to the tools section the orbit comes down with it: the business planets
+  //     go back into the core and WhatsApp, calls and website come out and turn round it.
+  //  4. The tools section stays pinned: the tools keep turning, then the orbit steps up and each tool
+  //     flies out into its card, which explains it. Afterwards the orbit scrolls away with the page.
+  // Elsewhere (phones, reduced motion) both sections simply show in order.
+  const ox = document.getElementById('businesses'), cx = document.getElementById('channels');
+  if (ox && cx) {
     const stage = ox.querySelector('.ox-stage'), orbit = ox.querySelector('.ox-orbit'), head = ox.querySelector('.ox-head');
-    const halo = ox.querySelector('.ox-ring-2');
-    const heroCore = sys.querySelector('.ob-core');
+    const halo = ox.querySelector('.ox-ring-2'), heroCore = sys.querySelector('.ob-core');
+    const tools = [...ox.querySelectorAll('.ox-tool')];
+    const cxHead = cx.querySelector('.intro'), chx = cx.querySelector('.chx'), chc = [...cx.querySelectorAll('.chc')];
     const wide = matchMedia('(min-width: 961px)'), still = matchMedia('(prefers-reduced-motion: reduce)');
     const DIRS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
     const GOAL = [315, 45, 225, 135]; // degrees clockwise from the top: top left, top right, bottom left, bottom right
@@ -101,55 +104,106 @@
     const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
     const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     const out = t => 1 - Math.pow(1 - t, 3);
-    let on = false, queued = false, geo = null, from = null;
+    const span = (v, a, b) => clamp((v - a) / Math.max(1, b - a));
+    const lerp = (a, b, k) => a + (b - a) * k;
+    const at = (deg, r) => { const a = deg * Math.PI / 180; return (Math.sin(a) * r).toFixed(1) + '% ' + (-Math.cos(a) * r).toFixed(1) + '%'; };
+    let on = false, queued = false, g = null, from = null;
+    const moved = () => [sys, orbit, head, halo, ...oxPlanets, ...oxCards, ...tools, ...chc];
     const clear = () => {
-      ox.classList.remove('ox-on'); on = false; geo = null; from = null;
-      for (const n of [sys, orbit, head, halo, ...oxPlanets, ...oxCards]) { n.style.transform = n.style.opacity = n.style.scale = n.style.translate = ''; }
+      ox.classList.remove('ox-on'); cx.classList.remove('cx-on'); on = false; g = null; from = null;
+      for (const n of moved()) { n.style.transform = n.style.opacity = n.style.scale = n.style.translate = n.style.visibility = ''; }
     };
+    // Layout numbers that only change on resize. Positions on screen are for a pinned section (its top at 0).
     const measure = () => {
-      const hc = heroCore.getBoundingClientRect();
-      geo = { hx: hc.left + hc.width / 2, hy: hc.top + hc.height / 2 + scrollY, s0: sys.offsetWidth / Math.max(1, orbit.offsetWidth), start: ox.offsetTop };
+      const sy = scrollY, hc = heroCore.getBoundingClientRect();
+      const oxTop = ox.getBoundingClientRect().top, st = stage.getBoundingClientRect();
+      const cxTop = cx.getBoundingClientRect().top, ih = cxHead.getBoundingClientRect(), cr = chx.getBoundingClientRect();
+      const W = orbit.offsetWidth, below = ih.bottom - cxTop + 16, cards = cr.top - cxTop - 16;
+      g = {
+        W, s0: sys.offsetWidth / W,
+        hx: hc.left + hc.width / 2, hy: hc.top + hc.height / 2 + sy,
+        x: st.left + st.width / 2, y1: st.top - oxTop + st.height / 2,
+        y2: (below + innerHeight) / 2, s2: Math.min(1, (innerHeight - below - 40) / W / 1.45),
+        y3: (below + cards) / 2, s3: Math.max(.28, Math.min(.6, (cards - below) / W)),
+        a: sy + oxTop, b: sy + oxTop + ox.offsetHeight - innerHeight,
+        c: sy + cxTop, d: sy + cxTop + cx.offsetHeight - innerHeight,
+        cards: chc.map(n => [cr.left + n.offsetLeft + n.offsetWidth / 2, cr.top - cxTop + n.offsetTop + n.offsetHeight / 2]),
+      };
     };
     const update = () => {
       queued = false;
       if (!wide.matches || still.matches) { if (on) clear(); return; }
-      if (!on) { ox.classList.add('ox-on'); on = true; }
-      if (!geo) measure();
-      const sy = scrollY, r = ox.getBoundingClientRect(), st = stage.getBoundingClientRect();
-      const t = clamp(sy / Math.max(1, geo.start)), e = ease(t);
+      if (!on) { ox.classList.add('ox-on'); cx.classList.add('cx-on'); on = true; g = null; }
+      if (!g) measure();
+      const sy = scrollY;
       // Hand over from the hero orbit: copy where its planets are right now, once per trip.
-      if (t === 0) from = null;
-      else if (!from) { const rot = parseFloat(sys.style.getPropertyValue('--rot')) || 0; from = GOAL.map((g, i) => i * 90 + rot); }
-      sys.style.opacity = t > 0 ? '0' : '1';
-      orbit.style.opacity = t > 0 ? '1' : '0';
-      // Travel from the hero orbit to where the orbit sits in the section (which is pinned from t = 1).
-      const nx = st.left + st.width / 2, ny = st.top + st.height / 2, hy = geo.hy - sy;
-      const sc = geo.s0 + (1 - geo.s0) * e;
-      orbit.style.transform = 'translate(-50%,-50%) translate(' + ((geo.hx - nx) * (1 - e)).toFixed(1) + 'px,' + ((hy - ny) * (1 - e)).toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')';
+      if (sy <= 0) from = null;
+      else if (!from) { const rot = parseFloat(sys.style.getPropertyValue('--rot')) || 0; from = GOAL.map((_, i) => i * 90 + rot); }
+      sys.style.opacity = sy > 0 ? '0' : '1';
+      orbit.style.opacity = sy > 0 ? '1' : '0';
+
+      const t = ease(span(sy, 0, g.a));           // 1. hero -> businesses
+      const p = span(sy, g.a, g.b);               // 2. businesses pinned
+      const u = span(sy, g.b, g.c), ue = ease(u); // 3. businesses -> tools
+      const q = span(sy, g.c, g.d);               // 4. tools pinned
+      const seg = (v, a, b) => out(clamp((v - a) / (b - a)));
+      const explain = seg(q, .32, .62);
+
+      // Where the orbit is and how big.
+      let x = g.x, y, sc;
+      if (sy < g.a) { x = lerp(g.hx, g.x, t); y = lerp(g.hy - sy, g.y1, t); sc = lerp(g.s0, 1, t); }
+      else if (sy < g.b) { y = g.y1; sc = 1; }
+      else if (sy < g.c) { y = lerp(g.y1, g.y2, ue) + Math.sin(u * Math.PI) * 60; sc = lerp(1, g.s2, ue); }
+      else if (sy < g.d) { y = lerp(g.y2, g.y3, explain); sc = lerp(g.s2, g.s3, explain); }
+      else { y = g.y3 - (sy - g.d); sc = g.s3; }
+      orbit.style.transform = 'translate(' + (x - g.W / 2).toFixed(1) + 'px,' + (y - g.W / 2).toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')';
+      orbit.style.visibility = y < -g.W ? 'hidden' : '';
+
+      // Business planets: hero places -> corners, then back into the core on the way to the tools.
+      const home = ease(u < 1 ? 1 - clamp(u / .45) : 0);
       oxPlanets.forEach((n, i) => {
         const a0 = from ? from[i] : GOAL[i], d = ((GOAL[i] - a0) % 360 + 540) % 360 - 180;
-        const a = (a0 + d * e) * Math.PI / 180;
-        n.style.translate = (Math.sin(a) * R).toFixed(1) + '% ' + (-Math.cos(a) * R).toFixed(1) + '%';
+        n.style.translate = at(a0 + d * t, R * (sy < g.b ? 1 : home));
+        n.style.scale = sy < g.b ? '' : (.3 + .7 * home).toFixed(3);
+        n.style.opacity = sy < g.b ? '' : home.toFixed(3);
       });
       head.style.opacity = (.3 + .7 * clamp(t * 1.25 - .25)).toFixed(3);
-      // Pinned: a halo opens round the orbit, then the four businesses come out.
-      const p = clamp(-r.top / Math.max(1, r.height - innerHeight));
-      const seg = (a, b) => out(clamp((p - a) / (b - a)));
-      const open = seg(0, .25);
+      const open = seg(p, 0, .22) * (1 - seg(u, 0, .5));
       halo.style.opacity = open.toFixed(3); halo.style.scale = (.7 + .3 * open).toFixed(3);
       halo.style.transform = 'rotate(' + (p * -60).toFixed(2) + 'deg)';
       oxCards.forEach((n, i) => {
-        const k = seg(.12 + i * .13, .38 + i * .13), [x, y] = DIRS[i];
+        const k = seg(p, .1 + i * .11, .32 + i * .11) * (1 - seg(p, .86, .99)), [dx, dy] = DIRS[i];
         n.style.opacity = k.toFixed(3);
-        n.style.translate = (-x * 140 * (1 - k)).toFixed(1) + 'px ' + (-y * 90 * (1 - k)).toFixed(1) + 'px';
+        n.style.translate = (-dx * 140 * (1 - k)).toFixed(1) + 'px ' + (-dy * 90 * (1 - k)).toFixed(1) + 'px';
         n.style.scale = (.82 + .18 * k).toFixed(3);
+      });
+
+      // Tools: out of the core on the way down, turning round while pinned, then out into their cards.
+      const show = ease(span(u, .45, 1)), spin = sy * .12;
+      tools.forEach((n, i) => {
+        const k = sy < g.c ? 0 : seg(q, .32 + i * .08, .56 + i * .08);
+        const [cxp, cyp] = g.cards[i];
+        // From the orbit position to the card centre, in planet widths of the scaled orbit.
+        const ang = (spin + i * 120) * Math.PI / 180, rr = R * show;
+        const ox0 = Math.sin(ang) * rr, oy0 = -Math.cos(ang) * rr;
+        const unit = g.W * .21 * sc / 100;
+        const ox1 = (cxp - x) / unit, oy1 = (cyp - (sy < g.d ? y : g.y3)) / unit;
+        n.style.translate = lerp(ox0, ox1, k).toFixed(1) + '% ' + lerp(oy0, oy1, k).toFixed(1) + '%';
+        n.style.opacity = (sy < g.b ? 0 : show * (1 - k)).toFixed(3);
+        n.style.scale = (.4 + .6 * show + 1.2 * k).toFixed(3);
+      });
+      chc.forEach((n, i) => {
+        const k = seg(q, .4 + i * .08, .62 + i * .08);
+        n.style.opacity = k.toFixed(3);
+        n.style.scale = (.6 + .4 * k).toFixed(3);
+        n.style.translate = '0 ' + (40 * (1 - k)).toFixed(1) + 'px';
       });
     };
     const ask = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
     addEventListener('scroll', ask, { passive: true });
-    addEventListener('resize', () => { geo = null; ask(); });
+    addEventListener('resize', () => { g = null; ask(); });
     wide.addEventListener('change', ask); still.addEventListener('change', ask);
-    addEventListener('load', () => { geo = null; ask(); });
+    addEventListener('load', () => { g = null; ask(); });
     update();
   }
 })();

@@ -139,8 +139,7 @@
 .lp .ox-on .ox-wrap{height:100%;padding-top:100px;padding-bottom:28px}
 .lp .ox-on .ox-head h2{font-size:clamp(30px,3.4vw,46px)}
 .lp .ox-on .ox-stage{display:block;flex:1;min-height:0;margin-top:18px;padding:0}
-.lp .ox-on .ox-orbit{position:absolute;left:50%;top:50%;width:min(50vh,440px);margin:0;will-change:transform}
-.lp .ox-on .ox-orbit{opacity:0}
+.lp .ox-on .ox-orbit{position:fixed;left:0;top:0;width:min(50vh,440px);margin:0;opacity:0;z-index:5;will-change:transform}
 .lp .ox-on .ox-ring-2{opacity:0}
 .lp .ox-on .ox-pl{will-change:translate,scale,opacity}
 .lp .ox-on .ox-card{position:absolute;width:min(310px,28vw);will-change:translate,opacity}
@@ -150,3 +149,18 @@
 .lp .ox-on .ox-card:nth-of-type(4){right:0;bottom:2%}
 .lp .ox-on .ox-card:focus-visible{opacity:1!important;translate:none!important;scale:none!important}
 @media (max-width:640px){.lp .ox-stage{grid-template-columns:1fr}}
+
+/* Tool planets (WhatsApp, calls, website) that take over the orbit after the business types. */
+.lp .ox-tool{position:absolute;left:39.5%;top:39.5%;width:21%;aspect-ratio:1;border-radius:50%;background:var(--surface);border:3px solid var(--c);color:var(--c);display:none;place-items:center;box-shadow:0 0 0 7px color-mix(in srgb,var(--c) 14%,transparent),0 12px 28px #12131a26}
+.lp .ox-tool svg{width:54%;height:54%}
+.lp .ox-on .ox-tool{display:grid;opacity:0}
+
+/* Tools scene: pinned while the orbit turns the three tools round, then opens them into the cards. */
+.lp #channels.cx-on{height:320vh;padding:0;overflow:clip;z-index:4}
+.lp .cx-on .cx-stick{position:sticky;top:0;height:100vh}
+.lp .cx-on .cx-wrap{height:100%;display:flex;flex-direction:column;padding-top:96px;padding-bottom:32px}
+.lp .cx-on h2{font-size:clamp(30px,3.4vw,46px);text-align:center;margin-left:auto;margin-right:auto}
+.lp .cx-on .intro{text-align:center;margin-left:auto;margin-right:auto}
+.lp .cx-on .chx{margin-top:auto}
+.lp .cx-on .chc{transition:none;opacity:0;transform:none}
+.lp .cx-on .chc .ch-demo{margin-top:14px}
