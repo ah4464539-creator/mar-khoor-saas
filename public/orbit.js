@@ -24,8 +24,8 @@
     svg.append(use); pl.append(svg); p.append(pl); ring.append(p); return p;
   });
 
-  const tick = document.getElementById('ob-tick');
-  for (let r = 0; r < 4; r++) for (const d of DESKS) tick.append(el('span', null, d.biz + ' — ' + d.title + ' · ' + d.detail));
+  const oxPlanets = [...document.querySelectorAll('#businesses .ox-pl')];
+  const oxCards = [...document.querySelectorAll('#businesses .ox-card')];
 
   // Full accent family per desk; text on a filled button is white except on the light orange.
   const THEMES = {
@@ -44,6 +44,8 @@
     for (const [k, v] of Object.entries(THEMES[d.key])) document.body.style.setProperty(k, v);
     planets.forEach((p, j) => p.classList.toggle('now', j === i));
     tabs.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
+    oxPlanets.forEach((n, j) => n.classList.toggle('now', j === i));
+    oxCards.forEach((n, j) => n.classList.toggle('now', j === i));
     word.classList.add('out');
     setTimeout(() => { word.textContent = d.word; word.classList.remove('out'); }, 300);
     card.classList.remove('flip'); void card.offsetWidth; card.classList.add('flip');
@@ -63,7 +65,6 @@
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const groups = [
       ['.tongues h2, .tongues .intro'], ['.tongues .hellos li', 'rv-pop'],
-      ['#businesses h2, #businesses .intro'], ['#businesses .biz a', 'rv-side'],
       ['#demo .demo-wrap'],
       ['#flow h2, #flow .intro'], ['#flow .fl-s'],
       ['#how-it-works h2'], ['#how-it-works .steps li'],
@@ -81,4 +82,58 @@
   }
   const clock = document.getElementById('ch-clock');
   if (clock) { let s = 0; setInterval(() => { s = (s + 1) % 60; clock.textContent = '00:' + String(s).padStart(2, '0'); }, 1000); }
+
+  // Scroll scene: the hero orbit sinks and grows as the hero scrolls away, then the business types
+  // section stays pinned while its orbit comes down, opens up and each kind of business comes out
+  // beside its planet. Wide screens with motion allowed only; elsewhere the section shows in order.
+  const ox = document.getElementById('businesses');
+  if (ox) {
+    const orbit = ox.querySelector('.ox-orbit'), head = ox.querySelector('.ox-head'), ring = ox.querySelector('.ox-ring');
+    const wide = matchMedia('(min-width: 961px)'), still = matchMedia('(prefers-reduced-motion: reduce)');
+    const DIRS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+    const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
+    const ease = t => 1 - Math.pow(1 - t, 3);
+    let on = false, queued = false;
+    const clear = () => {
+      ox.classList.remove('ox-on'); on = false;
+      for (const n of [sys, orbit, head, ring, ...oxPlanets, ...oxCards]) { n.style.transform = n.style.opacity = n.style.scale = ''; }
+      for (const n of [...oxPlanets, ...oxCards]) n.style.translate = '';
+    };
+    const update = () => {
+      queued = false;
+      if (!wide.matches || still.matches) { if (on) clear(); return; }
+      if (!on) { ox.classList.add('ox-on'); on = true; }
+      // Hero orbit sinks toward the next section and grows while the hero leaves.
+      const q = clamp(scrollY / Math.max(1, hero.offsetHeight));
+      sys.style.transform = 'translateY(' + (q * 34).toFixed(2) + 'vh) scale(' + (1 + q * .3).toFixed(3) + ')';
+      sys.style.opacity = (1 - clamp((q - .55) / .45)).toFixed(3);
+      // Pinned scene progress.
+      const r = ox.getBoundingClientRect();
+      const p = clamp(-r.top / Math.max(1, r.height - innerHeight));
+      const seg = (a, b) => ease(clamp((p - a) / (b - a)));
+      const come = ease(clamp((innerHeight - r.top) / innerHeight)); // the orbit is already arriving as the section enters
+      const grow = seg(0, .32);
+      orbit.style.transform = 'translate(-50%,-50%) translateY(' + ((1 - come) * -30).toFixed(2) + 'vh) scale(' + (.42 + .58 * grow).toFixed(3) + ')';
+      ring.style.transform = 'rotate(' + (p * 90).toFixed(2) + 'deg)';
+      head.style.opacity = (.25 + .75 * seg(0, .18)).toFixed(3);
+      const open = seg(.12, .45);
+      oxPlanets.forEach((n, i) => {
+        const [x, y] = DIRS[i];
+        n.style.translate = (x * 196 * open).toFixed(1) + '% ' + (y * 196 * open).toFixed(1) + '%';
+        n.style.scale = (.5 + .5 * open).toFixed(3);
+        n.style.opacity = (.2 + .8 * open).toFixed(3);
+      });
+      oxCards.forEach((n, i) => {
+        const k = seg(.34 + i * .1, .56 + i * .1), [x, y] = DIRS[i];
+        n.style.opacity = k.toFixed(3);
+        n.style.translate = (-x * 140 * (1 - k)).toFixed(1) + 'px ' + (-y * 90 * (1 - k)).toFixed(1) + 'px';
+        n.style.scale = (.82 + .18 * k).toFixed(3);
+      });
+    };
+    const ask = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
+    addEventListener('scroll', ask, { passive: true });
+    addEventListener('resize', ask);
+    wide.addEventListener('change', ask); still.addEventListener('change', ask);
+    update();
+  }
 })();

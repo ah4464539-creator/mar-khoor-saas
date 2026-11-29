@@ -2,7 +2,7 @@
    seconds the next one comes to the front, the colour shifts and its booking card flips in.
    Also the animated channels cards below it. Uses the shared Orbit daylight palette. */
 .lp .ob{--oc:var(--ember);background:var(--ground);transition:background-color .8s;position:relative;overflow:hidden;padding:56px 0 0}
-.lp .ob .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:center;min-height:calc(100svh - 150px);padding-bottom:110px}
+.lp .ob .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:center;min-height:calc(100svh - 150px);padding-bottom:56px}
 .lp .ob-blob{position:absolute;right:-12%;top:-18%;width:70vw;max-width:880px;aspect-ratio:1;border-radius:42% 58% 63% 37%/45% 38% 62% 55%;background:var(--oc);opacity:.12;animation:ob-morph 12s ease-in-out infinite,ob-spin 40s linear infinite;transition:background .6s;pointer-events:none}
 @keyframes ob-morph{50%{border-radius:61% 39% 38% 62%/59% 55% 45% 41%}}
 @keyframes ob-spin{to{transform:rotate(360deg)}}
@@ -39,11 +39,6 @@
 .lp .ob-card small{display:block;font:600 13px var(--f);color:var(--stone)}
 .lp .ob-card b{display:block;font:700 17px var(--f);margin:2px 0 6px}
 .lp .ob-card span{display:block;font:14px/1.45 var(--f);color:var(--slate-2)}
-.lp .ob-tick{position:absolute;left:0;right:0;bottom:0;background:var(--snow);border-top:1px solid var(--glacier);border-bottom:1px solid var(--glacier);overflow:hidden;padding:14px 0}
-.lp .ob-tick div{display:flex;gap:44px;width:max-content;animation:ob-marq 36s linear infinite}
-.lp .ob-tick span{white-space:nowrap;font:500 15px var(--f);color:var(--slate-2)}
-.lp .ob-tick span::before{content:"●";color:var(--oc);margin-right:10px;transition:color .6s}
-@keyframes ob-marq{to{transform:translateX(-50%)}}
 
 /* Animated channels cards */
 .lp #channels{position:relative;overflow:hidden}
@@ -105,3 +100,51 @@
 .lp .rv-side{transform:translateX(-40px)}
 .lp .rv.in{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.lp .rv{opacity:1;transform:none;transition:none}}
+
+/* Business types: the hero orbit comes down and opens up as the page scrolls. On wide screens with
+   motion allowed, orbit.js adds .ox-on, the section grows tall and its stage stays pinned while the
+   orbit grows, the four planets move out and each kind of business opens beside its planet.
+   Without that (phones, reduced motion, no script) everything simply shows in order. */
+.lp .ox{position:relative;padding-top:100px;background:var(--ground);transition:background-color .8s}
+.lp .ox.ox-on{padding-top:0}
+@media (max-width:960px){.lp .ox{padding-top:72px}}
+.lp .ox-wrap{display:flex;flex-direction:column}
+.lp .ox-head{text-align:center;max-width:760px;margin:0 auto}
+.lp .ox-head .intro{margin-left:auto;margin-right:auto}
+.lp .ox-stage{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:40px;padding-bottom:96px}
+.lp .ox-orbit{--k:1;position:relative;grid-column:1/-1;justify-self:center;width:min(300px,72vw);aspect-ratio:1;margin-bottom:24px}
+.lp .ox-ring{position:absolute;inset:0;border-radius:50%;border:2px dashed color-mix(in srgb,var(--ember) 45%,transparent);transition:border-color .6s}
+.lp .ox-ring-2{inset:19%;border:1.5px solid color-mix(in srgb,var(--ember) 22%,transparent)}
+.lp .ox-core{position:absolute;inset:33%;border-radius:50%;background:var(--ember);display:grid;place-items:center;box-shadow:0 24px 60px -18px var(--ember);transition:background .6s,box-shadow .6s}
+.lp .ox-core img{width:56%;height:56%;border-radius:22%}
+.lp .ox-pl{--sx:-1;--sy:-1;position:absolute;left:41%;top:41%;width:18%;aspect-ratio:1;border-radius:50%;background:var(--surface);border:3px solid var(--line);box-shadow:0 10px 24px #12131a1f;display:grid;place-items:center;translate:calc(var(--sx) * 196%) calc(var(--sy) * 196%);transition:border-color .5s,box-shadow .5s}
+.lp .ox-pl:nth-of-type(1){color:var(--g-rest)}
+.lp .ox-pl:nth-of-type(2){--sx:1;color:var(--g-clinic)}
+.lp .ox-pl:nth-of-type(3){--sy:1;color:var(--g-salon)}
+.lp .ox-pl:nth-of-type(4){--sx:1;--sy:1;color:var(--g-hotel)}
+.lp .ox-pl svg{width:56%;height:56%}
+.lp .ox-pl.now{border-color:currentColor;box-shadow:0 0 0 7px color-mix(in srgb,currentColor 18%,transparent),0 14px 30px #12131a2e}
+.lp .ox-card{display:flex;flex-direction:column;gap:10px;padding:22px 22px 20px;border-radius:20px;background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--c);box-shadow:0 18px 40px -26px #12131a59;text-decoration:none;color:var(--slate);transition:box-shadow .4s,border-color .4s}
+.lp .ox-card h3{font:700 20px/1.2 var(--f);margin:2px 0 0}
+.lp .ox-card p{font:15px/1.5 var(--f);color:var(--slate-2);margin:0}
+.lp .ox-card .go{margin-top:auto;font:600 15px var(--f);color:var(--c)}
+.lp .ox-card .go::after{content:" →"}
+.lp .ox-card:hover{box-shadow:0 26px 50px -24px color-mix(in srgb,var(--c) 55%,transparent)}
+.lp .ox-card:hover .bz-ico{transform:scale(1.15) rotate(-6deg)}
+.lp .ox-card.now{box-shadow:0 0 0 2px var(--c),0 26px 50px -24px color-mix(in srgb,var(--c) 55%,transparent)}
+
+/* Pinned scroll scene */
+.lp .ox.ox-on{height:340vh}
+.lp .ox-on .ox-stick{position:sticky;top:0;height:100vh;overflow:hidden}
+.lp .ox-on .ox-wrap{height:100%;padding-top:100px;padding-bottom:28px}
+.lp .ox-on .ox-head h2{font-size:clamp(30px,3.4vw,46px)}
+.lp .ox-on .ox-stage{display:block;flex:1;min-height:0;margin-top:18px;padding:0}
+.lp .ox-on .ox-orbit{position:absolute;left:50%;top:50%;width:min(46vh,400px);margin:0;will-change:transform}
+.lp .ox-on .ox-pl{will-change:translate,scale,opacity}
+.lp .ox-on .ox-card{position:absolute;width:min(310px,28vw);will-change:translate,opacity}
+.lp .ox-on .ox-card:nth-of-type(1){left:0;top:2%}
+.lp .ox-on .ox-card:nth-of-type(2){right:0;top:2%}
+.lp .ox-on .ox-card:nth-of-type(3){left:0;bottom:2%}
+.lp .ox-on .ox-card:nth-of-type(4){right:0;bottom:2%}
+.lp .ox-on .ox-card:focus-visible{opacity:1!important;translate:none!important;scale:none!important}
+@media (max-width:640px){.lp .ox-stage{grid-template-columns:1fr}}

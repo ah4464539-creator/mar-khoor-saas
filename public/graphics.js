@@ -20,7 +20,6 @@
   // The first and last colours follow the page accent, which changes with the hero orbit.
   const COLORS = ['var(--ember)', '#0B7285', '#C2255C', '#5F3DC4', 'var(--ember)'];
   const SHAPES = {
-    businesses: [['g-blob', 8, 70, 320, 0], ['g-ring', 82, 12, 180, 1], ['g-dot', 92, 70, 0, 2], ['g-dot', 4, 20, 0, 3]],
     flow: [['g-blob', 85, 10, 340, 3], ['g-blob', 5, 80, 260, 1], ['g-ring', 10, 15, 140, 0], ['g-dot', 70, 88, 0, 2]],
     'how-it-works': [['g-blob', 90, 80, 300, 2], ['g-ring', 4, 70, 200, 3], ['g-dot', 50, 10, 0, 0]],
     plans: [['g-blob', 6, 30, 320, 0], ['g-ring', 92, 60, 220, 1], ['g-dot', 80, 8, 0, 3]],
@@ -40,21 +39,6 @@
       box.append(s);
     });
     sec.prepend(box);
-  }
-
-  // Floating greetings.
-  const band = document.querySelector('.tongues');
-  const words = [...document.querySelectorAll('.tongues .hellos li')].map(li => [li.textContent.trim(), li.getAttribute('lang')]);
-  if (band && words.length) {
-    const box = el('div', 'tg-float');
-    words.forEach(([text, lang], i) => {
-      const s = el('span'); s.textContent = text; if (lang) s.lang = lang;
-      s.style.left = (52 + (i * 37) % 44) + '%';
-      s.style.animationDelay = -(i * 1.75) + 's';
-      s.style.animationDuration = (12 + (i % 3) * 2) + 's';
-      box.append(s);
-    });
-    band.prepend(box);
   }
 
   // Count-up numbers.
