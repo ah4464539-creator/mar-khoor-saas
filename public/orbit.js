@@ -110,31 +110,35 @@
     let on = false, queued = false, g = null, from = null;
     const moved = () => [sys, orbit, head, halo, ...oxPlanets, ...oxCards, ...tools, ...chc];
     const clear = () => {
-      ox.classList.remove('ox-on'); cx.classList.remove('cx-on'); on = false; g = null; from = null;
+      ox.classList.remove('ox-on'); cx.classList.remove('cx-on'); on = false; g = null; from = null; hero0 = null;
       for (const n of moved()) { n.style.transform = n.style.opacity = n.style.scale = n.style.translate = n.style.visibility = ''; }
     };
-    // Layout numbers that only change on resize. Positions on screen are for a pinned section (its top at 0).
+    // Layout numbers, read fresh on every frame: fonts, images and prices that load late change the
+    // page height, and stale numbers would run the business part before its section is on screen.
+    // Positions on screen are for a pinned section (its top at 0). Only the hero orbit's place is kept,
+    // because its breathing animation would make a fresh reading wobble; it is read again on resize.
+    let hero0 = null;
     const measure = () => {
-      const sy = scrollY, hc = heroCore.getBoundingClientRect();
-      const oxTop = ox.getBoundingClientRect().top, st = stage.getBoundingClientRect();
-      const cxTop = cx.getBoundingClientRect().top, ih = cxHead.getBoundingClientRect(), cr = chx.getBoundingClientRect();
-      const W = orbit.offsetWidth, below = ih.bottom - cxTop + 16, cards = cr.top - cxTop - 16;
+      const sy = scrollY;
+      if (!hero0) { const hc = heroCore.getBoundingClientRect(); hero0 = { hx: hc.left + hc.width / 2, hy: hc.top + hc.height / 2 + sy }; }
+      const oxr = ox.getBoundingClientRect(), st = stage.getBoundingClientRect(), sk = ox.querySelector('.ox-stick').getBoundingClientRect();
+      const cxr = cx.getBoundingClientRect(), ih = cxHead.getBoundingClientRect(), cr = chx.getBoundingClientRect(), ck = cx.querySelector('.cx-stick').getBoundingClientRect();
+      const W = orbit.offsetWidth, below = ih.bottom - ck.top + 16, cards = cr.top - ck.top - 16;
       g = {
-        W, s0: sys.offsetWidth / W,
-        hx: hc.left + hc.width / 2, hy: hc.top + hc.height / 2 + sy,
-        x: st.left + st.width / 2, y1: st.top - oxTop + st.height / 2,
+        W, s0: sys.offsetWidth / W, hx: hero0.hx, hy: hero0.hy,
+        x: st.left + st.width / 2, y1: st.top - sk.top + st.height / 2,
         y2: (below + innerHeight) / 2, s2: Math.min(1, (innerHeight - below - 40) / W / 1.45),
         y3: (below + cards) / 2, s3: Math.max(.28, Math.min(.6, (cards - below) / W)),
-        a: sy + oxTop, b: sy + oxTop + ox.offsetHeight - innerHeight,
-        c: sy + cxTop, d: sy + cxTop + cx.offsetHeight - innerHeight,
-        cards: chc.map(n => [cr.left + n.offsetLeft + n.offsetWidth / 2, cr.top - cxTop + n.offsetTop + n.offsetHeight / 2]),
+        a: sy + oxr.top, b: sy + oxr.top + oxr.height - innerHeight,
+        c: sy + cxr.top, d: sy + cxr.top + cxr.height - innerHeight,
+        cards: chc.map(n => [cr.left + n.offsetLeft + n.offsetWidth / 2, cr.top - ck.top + n.offsetTop + n.offsetHeight / 2]),
       };
     };
     const update = () => {
       queued = false;
       if (!wide.matches || still.matches) { if (on) clear(); return; }
-      if (!on) { ox.classList.add('ox-on'); cx.classList.add('cx-on'); on = true; g = null; }
-      if (!g) measure();
+      if (!on) { ox.classList.add('ox-on'); cx.classList.add('cx-on'); on = true; hero0 = null; }
+      measure();
       const sy = scrollY;
       // Hand over from the hero orbit: copy where its planets are right now, once per trip.
       if (sy <= 0) from = null;
@@ -172,7 +176,7 @@
       halo.style.opacity = open.toFixed(3); halo.style.scale = (.7 + .3 * open).toFixed(3);
       halo.style.transform = 'rotate(' + (p * -60).toFixed(2) + 'deg)';
       oxCards.forEach((n, i) => {
-        const k = seg(p, .1 + i * .11, .32 + i * .11) * (1 - seg(p, .86, .99)), [dx, dy] = DIRS[i];
+        const k = seg(p, .08 + i * .09, .26 + i * .09) * (1 - seg(p, .88, 1)), [dx, dy] = DIRS[i];
         n.style.opacity = k.toFixed(3);
         n.style.translate = (-dx * 140 * (1 - k)).toFixed(1) + 'px ' + (-dy * 90 * (1 - k)).toFixed(1) + 'px';
         n.style.scale = (.82 + .18 * k).toFixed(3);
@@ -201,9 +205,10 @@
     };
     const ask = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
     addEventListener('scroll', ask, { passive: true });
-    addEventListener('resize', () => { g = null; ask(); });
+    addEventListener('resize', () => { hero0 = null; ask(); });
+    if (document.fonts) document.fonts.ready.then(() => { hero0 = null; ask(); });
     wide.addEventListener('change', ask); still.addEventListener('change', ask);
-    addEventListener('load', () => { g = null; ask(); });
+    addEventListener('load', () => { hero0 = null; ask(); });
     update();
   }
 })();

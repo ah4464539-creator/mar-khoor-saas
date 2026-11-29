@@ -134,7 +134,7 @@
 .lp .ox-card.now{box-shadow:0 0 0 2px var(--c),0 26px 50px -24px color-mix(in srgb,var(--c) 55%,transparent)}
 
 /* Pinned scroll scene */
-.lp .ox.ox-on{height:300vh}
+.lp .ox.ox-on{height:400vh}
 .lp .ox-on .ox-stick{position:sticky;top:0;height:100vh;overflow-x:clip}
 .lp .ox-on .ox-wrap{height:100%;padding-top:100px;padding-bottom:28px}
 .lp .ox-on .ox-head h2{font-size:clamp(30px,3.4vw,46px)}
@@ -164,3 +164,18 @@
 .lp .cx-on .chx{margin-top:auto}
 .lp .cx-on .chc{transition:none;opacity:0;transform:none}
 .lp .cx-on .chc .ch-demo{margin-top:14px}
+
+/* Shorter screens: keep the four business cards and the tool cards clear of each other. */
+@media (max-height:860px){
+ .lp .ox-on .ox-wrap,.lp .cx-on .cx-wrap{padding-top:84px}
+ .lp .ox-on .ox-head h2,.lp .cx-on h2{font-size:clamp(26px,2.8vw,36px)}
+ .lp .ox-on .ox-head .intro,.lp .cx-on .intro{font-size:15px;margin-top:6px}
+ .lp .ox-on .ox-card{padding:14px 16px;gap:6px;width:min(290px,26vw)}
+ .lp .ox-on .ox-card .bz-ico{display:none}
+ .lp .ox-on .ox-card h3{font-size:17px}
+ .lp .ox-on .ox-card p{font-size:13.5px;line-height:1.45}
+ .lp .cx-on .chc{padding:18px}
+ .lp .cx-on .chc h3{margin:10px 0 6px;font-size:19px}
+ .lp .cx-on .chc p{font-size:14px;line-height:1.5}
+ .lp .cx-on .chc .ch-demo{height:104px}
+}
