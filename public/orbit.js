@@ -104,12 +104,16 @@
     const seg = (v, a, b) => out(clamp((v - a) / (b - a)));
     const lerp = (a, b, k) => a + (b - a) * k;
     const at = (deg, r) => { const a = deg * Math.PI / 180; return (Math.sin(a) * r).toFixed(1) + '% ' + (-Math.cos(a) * r).toFixed(1) + '%'; };
-    const planet = (label, icon) => {
-      const n = el('span', 'ox-tool' + (icon ? '' : ' ox-gen')); n.style.setProperty('--c', 'var(--ember)');
-      if (icon) { const v = document.createElementNS(svgNS2, 'svg'), u = document.createElementNS(svgNS2, 'use'); u.setAttribute('href', '#' + icon); v.append(u); n.append(v); }
-      else n.textContent = label;
-      orbit.append(n); return n;
+    // A planet carries a small copy of the thing it stands for, picked from the section itself:
+    // the step's picture and name, the plan's name, the tool's icon and name.
+    const icon = name => { const v = document.createElementNS(svgNS2, 'svg'), u = document.createElementNS(svgNS2, 'use'); u.setAttribute('href', '#' + name); v.append(u); return v; };
+    const planet = (art, title, cls) => {
+      const n = el('span', 'ox-tool ox-gen'), card = el('span', 'ox-mini' + (cls ? ' ' + cls : ''));
+      if (art) { const a = art.cloneNode(true); a.removeAttribute('id'); a.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); const box = el('span', 'ox-art'); box.append(a); card.append(box); }
+      if (title) card.append(el('b', null, title));
+      n.append(card); orbit.append(n); return n;
     };
+    const txt = (n, sel) => (n.querySelector(sel)?.textContent || '').trim();
     // Each later section is a stop: its things (items), where each one's planet lands (targets),
     // the heading the orbit stays below, the box the items sit in, and the planets.
     const wrapStick = sec => { const w = sec.querySelector(':scope > .wrap'), k = el('div', 'os-stick'); sec.insertBefore(k, w); k.append(w); return k; };
@@ -119,17 +123,17 @@
       items: cxItems.map(n => [n]), targets: cxItems, planets: [...ox.querySelectorAll('.ox-tool')] });
     const flow = document.getElementById('flow');
     if (flow) { const it = [...flow.querySelectorAll('.fl-s')]; stops.push({ sec: flow, stick: wrapStick(flow), head: flow.querySelector('.intro'), box: flow.querySelector('.fl'),
-      items: it.map(n => [n]), targets: it.map(n => n.querySelector('.fl-art') || n), planets: it.map((_, i) => planet(String(i + 1))), also: flow.querySelector('.fl-rail') }); }
+      items: it.map(n => [n]), targets: it.map(n => n.querySelector('.fl-art') || n), planets: it.map(n => planet(n.querySelector('.fl-art'), txt(n, 'b'), 'ox-mini-flow')), also: flow.querySelector('.fl-rail') }); }
     const how = document.getElementById('how-it-works');
     if (how) { const it = [...how.querySelectorAll('.steps > li')]; stops.push({ sec: how, stick: wrapStick(how), head: how.querySelector('h2'), box: how.querySelector('.steps'),
-      items: it.map(n => [n]), targets: it.map(n => n.querySelector('.st-art') || n), planets: it.map((_, i) => planet(String(i + 1))) }); }
+      items: it.map(n => [n]), targets: it.map(n => n.querySelector('.st-art') || n), planets: it.map(n => planet(n.querySelector('.st-art'), txt(n, 'h3'), 'ox-mini-step')) }); }
     const plans = document.getElementById('plans');
     if (plans) { const rows = [...plans.querySelectorAll('.ptable tr')], cols = [1, 2, 3].map(c => rows.map(r => r.children[c]).filter(Boolean));
       stops.push({ sec: plans, stick: wrapStick(plans), head: plans.querySelector('.pnote'), box: plans.querySelector('.ptable-wrap'), cells: true,
-        items: cols, targets: cols.map(c => c[0]), planets: ['S', 'P', 'E'].map(l => planet(l)) }); }
+        items: cols, targets: cols.map(c => c[0]), planets: cols.map(c => planet(null, txt(c[0], '.pname'), c[0].classList.contains('pick') ? 'ox-mini-pick' : '')) }); }
     const one = document.getElementById('one-tool');
     if (one) { const it = [...one.querySelectorAll('.tools > a')]; stops.push({ sec: one, stick: wrapStick(one), head: one.querySelector('.tools-title'), box: one.querySelector('.tools'),
-      items: it.map(n => [n]), targets: it, planets: ['ob-web', 'ob-wa', 'ob-call'].map(ic => planet(null, ic)) }); }
+      items: it.map(n => [n]), targets: it, planets: it.map((n, i) => planet(icon(['ob-web', 'ob-wa', 'ob-call'][i]), txt(n, 'b'), 'ox-mini-tool')) }); }
     for (const st of stops) if (!st.fixed) st.sec.classList.add('os');
 
     let on = false, queued = false, g = null, from = null, hero0 = null;
@@ -239,7 +243,7 @@
           const fx = (tx - x) / unit, fy = (ty - y) / unit;
           pl.style.translate = lerp(Math.sin(ang) * rr, fx, k).toFixed(1) + '% ' + lerp(-Math.cos(ang) * rr, fy, k).toFixed(1) + '%';
           pl.style.opacity = (sy < prevB ? 0 : show * (1 - k)).toFixed(3);
-          pl.style.scale = (.4 + .6 * show + 1.1 * k).toFixed(3);
+          pl.style.scale = (.4 + .6 * show + (pl.classList.contains('ox-gen') ? .5 : 1.1) * k).toFixed(3);
         });
         st.items.forEach((cells, i) => {
           const k = seg(q, .38 + i * step, .6 + i * step);

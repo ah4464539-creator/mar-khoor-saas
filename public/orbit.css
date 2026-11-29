@@ -190,7 +190,21 @@
 .lp .os-on .ptable tr > :first-child{opacity:1}
 .lp .os-on .fl-rail{opacity:0}
 .lp .os-on > .g-shapes{display:none}
-.lp .ox-gen{font:800 34px/1 var(--f);letter-spacing:-.02em}
+/* Planets that carry a small copy of a step, plan or tool: the round planet box only places it. */
+.lp .ox-tool.ox-gen{background:none;border:0;box-shadow:none;overflow:visible}
+.lp .ox-mini{position:absolute;left:50%;top:50%;translate:-50% -50%;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 12px 9px;border-radius:18px;background:var(--surface);border:2px solid color-mix(in srgb,var(--ember) 45%,var(--line));box-shadow:0 14px 30px -14px #12131a59;white-space:nowrap;color:var(--slate)}
+.lp .ox-mini b{font:700 14px/1.1 var(--f)}
+.lp .ox-art{display:block;line-height:0}
+.lp .ox-mini-flow .ox-art .fl-art{width:84px;height:84px;border-radius:22px;animation:none}
+.lp .ox-mini-flow .ox-art .fl-art *{animation:none}
+.lp .ox-mini-step .ox-art .st-art{width:150px;margin:0;padding:6px;border-radius:12px}
+.lp .ox-mini-step .ox-art svg{width:100%;height:auto}
+.lp .ox-mini-step .ox-art *{animation:none}
+.lp .ox-mini:not(:has(.ox-art)){padding:12px 18px}
+.lp .ox-mini:not(:has(.ox-art)) b{font-size:17px}
+.lp .ox-mini-pick{background:var(--ember);border-color:var(--ember);color:var(--ember-ink)}
+.lp .ox-mini-tool{flex-direction:row;padding:10px 16px}
+.lp .ox-mini-tool .ox-art svg{width:26px;height:26px;color:var(--ember)}
 .lp #plans.os-on > .os-stick > .wrap{padding-top:84px;padding-bottom:24px}
 .lp #plans.os-on h2{font-size:clamp(30px,3.2vw,44px);max-width:70%}
 .lp #plans.os-on .ptable{margin-top:18px}
