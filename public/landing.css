@@ -23,7 +23,7 @@
 .lp .logo{display:flex;align-items:center;gap:10px;text-decoration:none;font:800 21px var(--f);letter-spacing:-.02em;color:var(--slate)}
 .lp .logo b{font:inherit}.lp .logo span{color:var(--ember)}
 .lp .topbar nav{display:flex;gap:26px}
-.lp .topbar nav a{text-decoration:none;font:500 15px var(--f);color:var(--slate-2)}
+.lp .topbar nav a{text-decoration:none;font:500 15px var(--f);color:var(--slate-2);white-space:nowrap}
 .lp .topbar nav a:hover{color:var(--slate)}
 .lp .topbar .acts{margin-left:auto;display:flex;gap:10px}
 
