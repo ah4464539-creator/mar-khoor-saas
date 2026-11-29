@@ -93,7 +93,7 @@
 @keyframes st-coin{0%,62%{transform:translateY(-40px) scale(.4);opacity:0}72%{transform:translateY(4px) scale(1.1);opacity:1}80%,100%{transform:none;opacity:1}}
 
 /* ---------- Message-to-kitchen walkthrough ---------- */
-.lp .flow{background:linear-gradient(180deg,#fff,color-mix(in srgb,var(--ember) 5%,#fff))}
+.lp .flow{background:linear-gradient(180deg,var(--ground),color-mix(in srgb,var(--ember) 9%,#fff))}
 .lp .fl{position:relative;margin-top:52px}
 .lp .fl-rail{position:absolute;left:10%;right:10%;top:62px;height:3px;border-radius:3px;background:repeating-linear-gradient(90deg,var(--line-strong) 0 8px,transparent 8px 16px)}
 .lp .fl-dot{position:absolute;top:50%;left:0;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--ember);box-shadow:0 0 0 6px color-mix(in srgb,var(--ember) 22%,transparent),0 0 24px var(--ember);animation:fl-dot 10s cubic-bezier(.6,0,.4,1) infinite}

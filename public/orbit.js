@@ -29,10 +29,10 @@
 
   // Full accent family per desk; text on a filled button is white except on the light orange.
   const THEMES = {
-    restaurant: { '--ember': '#E8590C', '--ember-ink': '#12131A', '--ember-text': '#A7470A', '--ember-soft': '#FFF0E6', '--ember-line': '#F5C9A6', '--mk-accent': '#F08A2E', '--mk-accent-ink': '#140C05' },
-    clinic: { '--ember': '#0B7285', '--ember-ink': '#FFFFFF', '--ember-text': '#08596A', '--ember-soft': '#E6F4F6', '--ember-line': '#A9D6DE', '--mk-accent': '#0B7285', '--mk-accent-ink': '#FFFFFF' },
-    salon: { '--ember': '#C2255C', '--ember-ink': '#FFFFFF', '--ember-text': '#9C1C49', '--ember-soft': '#FCE8EF', '--ember-line': '#EFB3C8', '--mk-accent': '#C2255C', '--mk-accent-ink': '#FFFFFF' },
-    hotel: { '--ember': '#5F3DC4', '--ember-ink': '#FFFFFF', '--ember-text': '#4A2EA0', '--ember-soft': '#EFEBFB', '--ember-line': '#C6B8EF', '--mk-accent': '#5F3DC4', '--mk-accent-ink': '#FFFFFF' },
+    restaurant: { '--ember': '#E8590C', '--ember-ink': '#12131A', '--ember-text': '#A7470A', '--ember-soft': '#FFF0E6', '--ember-line': '#F5C9A6', '--ground': '#FEF7F3', '--sunk': '#FCEDE4', '--line': '#FBE1D3', '--mk-accent': '#F08A2E', '--mk-accent-ink': '#140C05' },
+    clinic: { '--ember': '#0B7285', '--ember-ink': '#FFFFFF', '--ember-text': '#08596A', '--ember-soft': '#E6F4F6', '--ember-line': '#A9D6DE', '--ground': '#F3F8F9', '--sunk': '#E4EFF2', '--line': '#D3E6E9', '--mk-accent': '#0B7285', '--mk-accent-ink': '#FFFFFF' },
+    salon: { '--ember': '#C2255C', '--ember-ink': '#FFFFFF', '--ember-text': '#9C1C49', '--ember-soft': '#FCE8EF', '--ember-line': '#EFB3C8', '--ground': '#FCF4F7', '--sunk': '#F8E7ED', '--line': '#F4D8E2', '--mk-accent': '#C2255C', '--mk-accent-ink': '#FFFFFF' },
+    hotel: { '--ember': '#5F3DC4', '--ember-ink': '#FFFFFF', '--ember-text': '#4A2EA0', '--ember-soft': '#EFEBFB', '--ember-line': '#C6B8EF', '--ground': '#F7F5FC', '--sunk': '#EDEAF9', '--line': '#E2DCF4', '--mk-accent': '#5F3DC4', '--mk-accent-ink': '#FFFFFF' },
   };
   let now = 0, turns = 0, timer;
   function show(i) {
@@ -40,7 +40,7 @@
     const d = DESKS[i];
     sys.style.setProperty('--rot', -turns * 90 + 'deg');
     hero.style.setProperty('--oc', d.colour);
-    // The whole page takes the colour of the desk in the orbit: buttons, links, numbers and graphics.
+    // The whole page takes the colour of the desk in the orbit: backgrounds, buttons, links, numbers and graphics.
     for (const [k, v] of Object.entries(THEMES[d.key])) document.body.style.setProperty(k, v);
     planets.forEach((p, j) => p.classList.toggle('now', j === i));
     tabs.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));

@@ -1,7 +1,7 @@
 /* Mar-Khoor landing page on the shared Orbit daylight palette. */
 .lp{--snow:var(--ground);--glacier:var(--sunk);--ice:var(--line);--slate:var(--ink);--slate-2:var(--ink-2);--stone:var(--muted);--pine:var(--ok);--pine-soft:var(--ok-bg);--ember-deep:var(--ember-text);
  --f:'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
- background:var(--snow);color:var(--slate);font-family:var(--f)}
+ background:var(--snow);color:var(--slate);font-family:var(--f);transition:background-color .8s}
 .lp *{font-family:inherit}
 .lp .wrap{max-width:1160px;margin:0 auto;padding:0 28px}
 .lp a{color:inherit}
@@ -17,7 +17,7 @@
 .lp .b-sm{height:40px;padding:0 16px;font-size:15px}
 
 /* Nav */
-.lp .topbar{position:sticky;top:0;z-index:40;background:var(--ground);backdrop-filter:blur(12px);border-bottom:1px solid transparent;transition:border-color .2s}
+.lp .topbar{position:sticky;top:0;z-index:40;background:var(--ground);transition:background-color .8s,border-color .2s;backdrop-filter:blur(12px);border-bottom:1px solid transparent}
 .lp .topbar.solid{border-color:var(--glacier)}
 .lp .topbar .wrap{display:flex;align-items:center;gap:28px;height:72px}
 .lp .logo{display:flex;align-items:center;gap:10px;text-decoration:none;font:800 21px var(--f);letter-spacing:-.02em;color:var(--slate)}
@@ -100,7 +100,7 @@
 .lp .steps p{margin:0;font:16px/1.6 var(--f);color:var(--slate-2)}
 
 /* Pricing table */
-.lp .price{background:#fff;border-top:1px solid var(--glacier);border-bottom:1px solid var(--glacier)}
+.lp .price{background:var(--ground);border-top:1px solid var(--glacier);border-bottom:1px solid var(--glacier)}
 .lp .ptable{width:100%;border-collapse:collapse;margin-top:44px;font:16px var(--f)}
 .lp .ptable th,.lp .ptable td{padding:16px 18px;text-align:left;border-bottom:1px solid var(--glacier)}
 .lp .ptable thead th{vertical-align:bottom;border-bottom:2px solid var(--slate)}
