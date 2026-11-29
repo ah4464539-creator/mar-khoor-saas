@@ -1,12 +1,12 @@
 /* Isolated, flat Night Karakoram support widget; available on public pages. */
 .mk-support-root{font-family:Inter,'Segoe UI',system-ui,sans-serif;color:#eaf0f4;color-scheme:dark}
 .mk-support-root [hidden]{display:none!important}
-.mk-support-launch{position:fixed;z-index:1000;bottom:22px;right:22px;display:flex;align-items:center;gap:9px;min-height:52px;padding:0 19px;border:1px solid #b87332;border-radius:999px;background:#f08a2e;color:#140c05;box-shadow:0 10px 36px #0007;font-weight:700;font-size:15px;line-height:1.2;font-family:inherit;cursor:pointer;touch-action:manipulation}
+.mk-support-launch{position:fixed;z-index:1000;bottom:22px;right:22px;display:flex;align-items:center;gap:9px;min-height:52px;padding:0 19px;border:1px solid color-mix(in srgb,var(--mk-accent,#f08a2e) 70%,#000);border-radius:999px;background:var(--mk-accent,#f08a2e);color:var(--mk-accent-ink,#140c05);box-shadow:0 10px 36px #0007;font-weight:700;font-size:15px;line-height:1.2;font-family:inherit;cursor:pointer;touch-action:manipulation}
 .mk-support-launch:hover{background:#ffad5d;transform:translateY(-1px)}
 .mk-support-launch:focus-visible,.mk-support-panel :focus-visible{outline:3px solid #a88aff;outline-offset:3px}
 .mk-support-panel{position:fixed;z-index:1001;bottom:86px;right:22px;width:min(390px,calc(100vw - 24px));height:min(580px,calc(100dvh - 112px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #31465b;border-radius:19px;background:#121c27;box-shadow:0 24px 80px #000a;color:#eaf0f4}
 .mk-support-header{display:flex;gap:12px;align-items:center;padding:15px 17px;background:#182635;border-bottom:1px solid #2a3a4a}
-.mk-support-mark{display:grid;place-items:center;width:39px;height:39px;border-radius:12px;background:#f08a2e;color:#1b1209;font-weight:900;font-size:21px}
+.mk-support-mark{display:grid;place-items:center;width:39px;height:39px;border-radius:12px;background:var(--mk-accent,#f08a2e);color:var(--mk-accent-ink,#1b1209);font-weight:900;font-size:21px}
 .mk-support-header strong{display:block;color:#fff;font-size:15px;line-height:1.3}
 .mk-support-header small{display:flex;gap:6px;align-items:center;margin-top:3px;color:#b8c6d1;font-size:11px}
 .mk-support-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#65d4a6}
@@ -24,7 +24,7 @@
 .mk-support-form textarea{box-sizing:border-box;flex:1;min-width:0;max-height:120px;min-height:41px;resize:vertical;padding:11px 12px;border:1px solid #3b5268;border-radius:10px;background:#0e1620;color:#fff;font-weight:400;font-size:14px;line-height:1.45;font-family:inherit}
 .mk-support-form textarea::placeholder{color:#9badbc}
 .mk-support-form textarea:disabled{opacity:.6;cursor:not-allowed}
-.mk-support-send{flex:none;width:43px;height:43px;border:0;border-radius:10px;background:#f08a2e;color:#140c05;font-size:20px;cursor:pointer}
+.mk-support-send{flex:none;width:43px;height:43px;border:0;border-radius:10px;background:var(--mk-accent,#f08a2e);color:var(--mk-accent-ink,#140c05);font-size:20px;cursor:pointer}
 .mk-support-send:disabled{opacity:.45;cursor:not-allowed}
 .mk-support-footer{padding:9px 13px 11px;background:#182635;color:#a7bac9;font-size:10px;line-height:1.6;text-align:center}
 .mk-support-footer a{color:#ffd2a3;text-decoration:underline;text-underline-offset:2px}

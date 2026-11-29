@@ -17,7 +17,8 @@
   if (still) return;
 
   // Background shapes.
-  const COLORS = ['#E8590C', '#0B7285', '#C2255C', '#5F3DC4', '#F08A2E'];
+  // The first and last colours follow the page accent, which changes with the hero orbit.
+  const COLORS = ['var(--ember)', '#0B7285', '#C2255C', '#5F3DC4', 'var(--ember)'];
   const SHAPES = {
     businesses: [['g-blob', 8, 70, 320, 0], ['g-ring', 82, 12, 180, 1], ['g-dot', 92, 70, 0, 2], ['g-dot', 4, 20, 0, 3]],
     flow: [['g-blob', 85, 10, 340, 3], ['g-blob', 5, 80, 260, 1], ['g-ring', 10, 15, 140, 0], ['g-dot', 70, 88, 0, 2]],

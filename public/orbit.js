@@ -27,12 +27,21 @@
   const tick = document.getElementById('ob-tick');
   for (let r = 0; r < 4; r++) for (const d of DESKS) tick.append(el('span', null, d.biz + ' — ' + d.title + ' · ' + d.detail));
 
+  // Full accent family per desk; text on a filled button is white except on the light orange.
+  const THEMES = {
+    restaurant: { '--ember': '#E8590C', '--ember-ink': '#12131A', '--ember-text': '#A7470A', '--ember-soft': '#FFF0E6', '--ember-line': '#F5C9A6', '--mk-accent': '#F08A2E', '--mk-accent-ink': '#140C05' },
+    clinic: { '--ember': '#0B7285', '--ember-ink': '#FFFFFF', '--ember-text': '#08596A', '--ember-soft': '#E6F4F6', '--ember-line': '#A9D6DE', '--mk-accent': '#0B7285', '--mk-accent-ink': '#FFFFFF' },
+    salon: { '--ember': '#C2255C', '--ember-ink': '#FFFFFF', '--ember-text': '#9C1C49', '--ember-soft': '#FCE8EF', '--ember-line': '#EFB3C8', '--mk-accent': '#C2255C', '--mk-accent-ink': '#FFFFFF' },
+    hotel: { '--ember': '#5F3DC4', '--ember-ink': '#FFFFFF', '--ember-text': '#4A2EA0', '--ember-soft': '#EFEBFB', '--ember-line': '#C6B8EF', '--mk-accent': '#5F3DC4', '--mk-accent-ink': '#FFFFFF' },
+  };
   let now = 0, turns = 0, timer;
   function show(i) {
     turns += ((i - now) % 4 + 4) % 4; now = i;
     const d = DESKS[i];
     sys.style.setProperty('--rot', -turns * 90 + 'deg');
     hero.style.setProperty('--oc', d.colour);
+    // The whole page takes the colour of the desk in the orbit: buttons, links, numbers and graphics.
+    for (const [k, v] of Object.entries(THEMES[d.key])) document.body.style.setProperty(k, v);
     planets.forEach((p, j) => p.classList.toggle('now', j === i));
     tabs.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
     word.classList.add('out');

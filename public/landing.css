@@ -109,7 +109,7 @@
 .lp .ptable .pfor{display:block;font:400 14px/1.45 var(--f);color:var(--stone);margin:4px 0 14px;max-width:24ch}
 .lp .ptable tbody th{font-weight:500;color:var(--slate-2)}
 .lp .ptable td{font-weight:600}
-.lp .ptable .pick{background:#FFF6EE}
+.lp .ptable .pick{background:color-mix(in srgb,var(--ember) 6%,#fff)}
 .lp .ptable .flag{display:inline-block;margin-bottom:8px;padding:3px 10px;border-radius:999px;background:var(--ember);color:var(--ember-ink);font:700 12px var(--f)}
 .lp .pnote{margin:20px 0 0;color:var(--stone);font:15px var(--f)}
 .lp .pnote a{color:var(--ember-deep);font-weight:600}

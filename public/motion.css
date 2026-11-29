@@ -1,6 +1,6 @@
 /* Mar-Khoor motion layer for every page (driven by motion.js). --mc is the live accent. */
 :root{--mc:#E8590C}
-.mt-progress{position:fixed;left:0;top:0;right:0;height:3px;z-index:10001;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--mc),#F08A2E);pointer-events:none;transition:background .6s}
+.mt-progress{position:fixed;left:0;top:0;right:0;height:3px;z-index:10001;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--mc),color-mix(in srgb,var(--mc) 60%,#fff));pointer-events:none;transition:background .6s}
 .mt-canvas{position:fixed;inset:0;width:100vw;height:100vh;z-index:9998;pointer-events:none}
 
 /* Cards: a light spot laid over the hovered card (tilt is set inline by motion.js). */
