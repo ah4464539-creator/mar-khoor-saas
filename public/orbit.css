@@ -105,7 +105,7 @@
    motion allowed, orbit.js adds .ox-on, the section grows tall and its stage stays pinned while the
    orbit grows, the four planets move out and each kind of business opens beside its planet.
    Without that (phones, reduced motion, no script) everything simply shows in order. */
-.lp .ox{position:relative;padding-top:100px;background:var(--ground);transition:background-color .8s}
+.lp .ox{position:relative;z-index:3;padding-top:100px;background:var(--ground);transition:background-color .8s}
 .lp .ox.ox-on{padding-top:0}
 @media (max-width:960px){.lp .ox{padding-top:72px}}
 .lp .ox-wrap{display:flex;flex-direction:column}
@@ -114,10 +114,10 @@
 .lp .ox-stage{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:40px;padding-bottom:96px}
 .lp .ox-orbit{--k:1;position:relative;grid-column:1/-1;justify-self:center;width:min(300px,72vw);aspect-ratio:1;margin-bottom:24px}
 .lp .ox-ring{position:absolute;inset:0;border-radius:50%;border:2px dashed color-mix(in srgb,var(--ember) 45%,transparent);transition:border-color .6s}
-.lp .ox-ring-2{inset:19%;border:1.5px solid color-mix(in srgb,var(--ember) 22%,transparent)}
-.lp .ox-core{position:absolute;inset:33%;border-radius:50%;background:var(--ember);display:grid;place-items:center;box-shadow:0 24px 60px -18px var(--ember);transition:background .6s,box-shadow .6s}
-.lp .ox-core img{width:56%;height:56%;border-radius:22%}
-.lp .ox-pl{--sx:-1;--sy:-1;position:absolute;left:41%;top:41%;width:18%;aspect-ratio:1;border-radius:50%;background:var(--surface);border:3px solid var(--line);box-shadow:0 10px 24px #12131a1f;display:grid;place-items:center;translate:calc(var(--sx) * 196%) calc(var(--sy) * 196%);transition:border-color .5s,box-shadow .5s}
+.lp .ox-ring-2{inset:-16%;border:1.5px solid color-mix(in srgb,var(--ember) 22%,transparent)}
+.lp .ox-core{position:absolute;inset:28%;border-radius:50%;background:var(--ember);display:grid;place-items:center;box-shadow:0 24px 60px -18px var(--ember);transition:background .6s,box-shadow .6s}
+.lp .ox-core img{width:46%;height:46%;border-radius:22%}
+.lp .ox-pl{--sx:-1;--sy:-1;position:absolute;left:39.5%;top:39.5%;width:21%;aspect-ratio:1;border-radius:50%;background:var(--surface);border:3px solid var(--line);box-shadow:0 10px 24px #12131a1f;display:grid;place-items:center;translate:calc(var(--sx) * 168%) calc(var(--sy) * 168%);transition:border-color .5s,box-shadow .5s}
 .lp .ox-pl:nth-of-type(1){color:var(--g-rest)}
 .lp .ox-pl:nth-of-type(2){--sx:1;color:var(--g-clinic)}
 .lp .ox-pl:nth-of-type(3){--sy:1;color:var(--g-salon)}
@@ -134,12 +134,14 @@
 .lp .ox-card.now{box-shadow:0 0 0 2px var(--c),0 26px 50px -24px color-mix(in srgb,var(--c) 55%,transparent)}
 
 /* Pinned scroll scene */
-.lp .ox.ox-on{height:340vh}
-.lp .ox-on .ox-stick{position:sticky;top:0;height:100vh;overflow:hidden}
+.lp .ox.ox-on{height:300vh}
+.lp .ox-on .ox-stick{position:sticky;top:0;height:100vh;overflow-x:clip}
 .lp .ox-on .ox-wrap{height:100%;padding-top:100px;padding-bottom:28px}
 .lp .ox-on .ox-head h2{font-size:clamp(30px,3.4vw,46px)}
 .lp .ox-on .ox-stage{display:block;flex:1;min-height:0;margin-top:18px;padding:0}
-.lp .ox-on .ox-orbit{position:absolute;left:50%;top:50%;width:min(46vh,400px);margin:0;will-change:transform}
+.lp .ox-on .ox-orbit{position:absolute;left:50%;top:50%;width:min(50vh,440px);margin:0;will-change:transform}
+.lp .ox-on .ox-orbit{opacity:0}
+.lp .ox-on .ox-ring-2{opacity:0}
 .lp .ox-on .ox-pl{will-change:translate,scale,opacity}
 .lp .ox-on .ox-card{position:absolute;width:min(310px,28vw);will-change:translate,opacity}
 .lp .ox-on .ox-card:nth-of-type(1){left:0;top:2%}

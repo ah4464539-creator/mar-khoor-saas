@@ -83,48 +83,63 @@
   const clock = document.getElementById('ch-clock');
   if (clock) { let s = 0; setInterval(() => { s = (s + 1) % 60; clock.textContent = '00:' + String(s).padStart(2, '0'); }, 1000); }
 
-  // Scroll scene: the hero orbit sinks and grows as the hero scrolls away, then the business types
-  // section stays pinned while its orbit comes down, opens up and each kind of business comes out
-  // beside its planet. Wide screens with motion allowed only; elsewhere the section shows in order.
+  // Scroll scene, wide screens with motion allowed. The business types section sits right below
+  // the hero. As soon as the page scrolls, a copy of the hero orbit (same core, ring and planets, in the
+  // same places) takes over from it and travels down to the middle of that section, its planets
+  // gliding to the four corners on the way. The section then stays pinned while the orbit opens up
+  // and each kind of business comes out beside its planet; afterwards the page scrolls on as usual.
+  // Elsewhere (phones, reduced motion) the section simply shows in order.
   const ox = document.getElementById('businesses');
   if (ox) {
-    const orbit = ox.querySelector('.ox-orbit'), head = ox.querySelector('.ox-head'), ring = ox.querySelector('.ox-ring');
+    const stage = ox.querySelector('.ox-stage'), orbit = ox.querySelector('.ox-orbit'), head = ox.querySelector('.ox-head');
+    const halo = ox.querySelector('.ox-ring-2');
+    const heroCore = sys.querySelector('.ob-core');
     const wide = matchMedia('(min-width: 961px)'), still = matchMedia('(prefers-reduced-motion: reduce)');
     const DIRS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+    const GOAL = [315, 45, 225, 135]; // degrees clockwise from the top: top left, top right, bottom left, bottom right
+    const R = 238; // planet distance from the centre, in planet widths (ring radius 50% / planet 21%)
     const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
-    const ease = t => 1 - Math.pow(1 - t, 3);
-    let on = false, queued = false;
+    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const out = t => 1 - Math.pow(1 - t, 3);
+    let on = false, queued = false, geo = null, from = null;
     const clear = () => {
-      ox.classList.remove('ox-on'); on = false;
-      for (const n of [sys, orbit, head, ring, ...oxPlanets, ...oxCards]) { n.style.transform = n.style.opacity = n.style.scale = ''; }
-      for (const n of [...oxPlanets, ...oxCards]) n.style.translate = '';
+      ox.classList.remove('ox-on'); on = false; geo = null; from = null;
+      for (const n of [sys, orbit, head, halo, ...oxPlanets, ...oxCards]) { n.style.transform = n.style.opacity = n.style.scale = n.style.translate = ''; }
+    };
+    const measure = () => {
+      const hc = heroCore.getBoundingClientRect();
+      geo = { hx: hc.left + hc.width / 2, hy: hc.top + hc.height / 2 + scrollY, s0: sys.offsetWidth / Math.max(1, orbit.offsetWidth), start: ox.offsetTop };
     };
     const update = () => {
       queued = false;
       if (!wide.matches || still.matches) { if (on) clear(); return; }
       if (!on) { ox.classList.add('ox-on'); on = true; }
-      // Hero orbit sinks toward the next section and grows while the hero leaves.
-      const q = clamp(scrollY / Math.max(1, hero.offsetHeight));
-      sys.style.transform = 'translateY(' + (q * 34).toFixed(2) + 'vh) scale(' + (1 + q * .3).toFixed(3) + ')';
-      sys.style.opacity = (1 - clamp((q - .55) / .45)).toFixed(3);
-      // Pinned scene progress.
-      const r = ox.getBoundingClientRect();
-      const p = clamp(-r.top / Math.max(1, r.height - innerHeight));
-      const seg = (a, b) => ease(clamp((p - a) / (b - a)));
-      const come = ease(clamp((innerHeight - r.top) / innerHeight)); // the orbit is already arriving as the section enters
-      const grow = seg(0, .32);
-      orbit.style.transform = 'translate(-50%,-50%) translateY(' + ((1 - come) * -30).toFixed(2) + 'vh) scale(' + (.42 + .58 * grow).toFixed(3) + ')';
-      ring.style.transform = 'rotate(' + (p * 90).toFixed(2) + 'deg)';
-      head.style.opacity = (.25 + .75 * seg(0, .18)).toFixed(3);
-      const open = seg(.12, .45);
+      if (!geo) measure();
+      const sy = scrollY, r = ox.getBoundingClientRect(), st = stage.getBoundingClientRect();
+      const t = clamp(sy / Math.max(1, geo.start)), e = ease(t);
+      // Hand over from the hero orbit: copy where its planets are right now, once per trip.
+      if (t === 0) from = null;
+      else if (!from) { const rot = parseFloat(sys.style.getPropertyValue('--rot')) || 0; from = GOAL.map((g, i) => i * 90 + rot); }
+      sys.style.opacity = t > 0 ? '0' : '1';
+      orbit.style.opacity = t > 0 ? '1' : '0';
+      // Travel from the hero orbit to where the orbit sits in the section (which is pinned from t = 1).
+      const nx = st.left + st.width / 2, ny = st.top + st.height / 2, hy = geo.hy - sy;
+      const sc = geo.s0 + (1 - geo.s0) * e;
+      orbit.style.transform = 'translate(-50%,-50%) translate(' + ((geo.hx - nx) * (1 - e)).toFixed(1) + 'px,' + ((hy - ny) * (1 - e)).toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')';
       oxPlanets.forEach((n, i) => {
-        const [x, y] = DIRS[i];
-        n.style.translate = (x * 196 * open).toFixed(1) + '% ' + (y * 196 * open).toFixed(1) + '%';
-        n.style.scale = (.5 + .5 * open).toFixed(3);
-        n.style.opacity = (.2 + .8 * open).toFixed(3);
+        const a0 = from ? from[i] : GOAL[i], d = ((GOAL[i] - a0) % 360 + 540) % 360 - 180;
+        const a = (a0 + d * e) * Math.PI / 180;
+        n.style.translate = (Math.sin(a) * R).toFixed(1) + '% ' + (-Math.cos(a) * R).toFixed(1) + '%';
       });
+      head.style.opacity = (.3 + .7 * clamp(t * 1.25 - .25)).toFixed(3);
+      // Pinned: a halo opens round the orbit, then the four businesses come out.
+      const p = clamp(-r.top / Math.max(1, r.height - innerHeight));
+      const seg = (a, b) => out(clamp((p - a) / (b - a)));
+      const open = seg(0, .25);
+      halo.style.opacity = open.toFixed(3); halo.style.scale = (.7 + .3 * open).toFixed(3);
+      halo.style.transform = 'rotate(' + (p * -60).toFixed(2) + 'deg)';
       oxCards.forEach((n, i) => {
-        const k = seg(.34 + i * .1, .56 + i * .1), [x, y] = DIRS[i];
+        const k = seg(.12 + i * .13, .38 + i * .13), [x, y] = DIRS[i];
         n.style.opacity = k.toFixed(3);
         n.style.translate = (-x * 140 * (1 - k)).toFixed(1) + 'px ' + (-y * 90 * (1 - k)).toFixed(1) + 'px';
         n.style.scale = (.82 + .18 * k).toFixed(3);
@@ -132,8 +147,9 @@
     };
     const ask = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
     addEventListener('scroll', ask, { passive: true });
-    addEventListener('resize', ask);
+    addEventListener('resize', () => { geo = null; ask(); });
     wide.addEventListener('change', ask); still.addEventListener('change', ask);
+    addEventListener('load', () => { geo = null; ask(); });
     update();
   }
 })();
