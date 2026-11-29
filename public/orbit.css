@@ -179,3 +179,19 @@
  .lp .cx-on .chc p{font-size:14px;line-height:1.5}
  .lp .cx-on .chc .ch-demo{height:104px}
 }
+
+/* Later stops (order flow, setup, plans, single tools): orbit.js wraps each section's content in
+   .os-stick, sets its height and pin offset, and brings each item in as its planet lands. */
+.lp .os-on{padding:0!important;overflow:clip!important}
+.lp .os-on > .os-stick{position:sticky;min-height:100vh}
+.lp .os-on > .os-stick > .wrap{min-height:100vh;display:flex;flex-direction:column;padding-top:96px;padding-bottom:40px}
+.lp .os-on .fl,.lp .os-on .steps,.lp .os-on .tools{margin-top:auto}
+.lp .os-on .fl-s,.lp .os-on .steps > li,.lp .os-on .tools > a,.lp .os-on .ptable th,.lp .os-on .ptable td{opacity:0}
+.lp .os-on .ptable tr > :first-child{opacity:1}
+.lp .os-on .fl-rail{opacity:0}
+.lp .os-on > .g-shapes{display:none}
+.lp .ox-gen{font:800 34px/1 var(--f);letter-spacing:-.02em}
+.lp #plans.os-on > .os-stick > .wrap{padding-top:84px;padding-bottom:24px}
+.lp #plans.os-on h2{font-size:clamp(30px,3.2vw,44px);max-width:70%}
+.lp #plans.os-on .ptable{margin-top:18px}
+.lp #plans.os-on .ptable th,.lp #plans.os-on .ptable td{padding-top:10px;padding-bottom:10px}
