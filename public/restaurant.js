@@ -1021,6 +1021,7 @@ function money(amount, currency) {
 }
 
 function planPrice(plan, cycle) {
+ if (plan.free_testing) return 'Free while testing';
  const amount = plan.price_minor?.[cycle];
  if (amount == null) return 'Price to be confirmed';
  let text = money(amount, plan.currency) + (cycle === 'yearly' ? ' / year' : ' / month');
@@ -1064,13 +1065,6 @@ function rememberedPlan() {
 }
 
 function renderPlans() {
- // Private test mode: plans cannot be chosen; the owner goes straight on to WhatsApp / AI Caller.
- if (setupData?.plansPaused) {
-  const note = document.createElement('p');
-  note.className = 'hint'; note.textContent = setupData.plansMessage || 'Plans are paused right now.';
-  planOptions.replaceChildren(note);
-  return;
- }
  const cycle = setupForm.elements.billing_cycle.value;
  const chosen = setupForm.querySelector('input[name="plan"]:checked')?.value || (planIntent && rememberedPlan()?.plan) || setupData.subscription?.plan || rememberedPlan()?.plan || 'starter';
  planOptions.replaceChildren(...setupData.plans.map(plan => {
@@ -1245,7 +1239,7 @@ async function loadSetup(restaurant) {
  try {
   const [plans, integrations, usage] = await Promise.all([api(setupUrl('/subscription')), api(setupUrl('/integrations')), api(setupUrl('/usage'))]);
   if (selection !== setupSelection) return;
-  setupData = {plans:plans.plans, subscription:plans.subscription, integrations:integrations.integrations, exchange:plans.exchange, plansPaused:Boolean(plans.plans_paused), plansMessage:plans.plans_message||''};
+  setupData = {plans:plans.plans, subscription:plans.subscription, integrations:integrations.integrations, exchange:plans.exchange};
   const remembered = rememberedPlan();
   if (remembered && (planIntent || !setupData.subscription)) setupForm.elements.billing_cycle.value = remembered.cycle === 'yearly' ? 'yearly' : 'monthly';
   else if (setupData.subscription) setupForm.elements.billing_cycle.value = setupData.subscription.billing_cycle;
@@ -1293,10 +1287,7 @@ async function advanceSetup() {
  const controls = [...setupForm.querySelectorAll('button,input,select')];
  controls.forEach(control => { control.disabled = true; });
  try {
-  if (setupStep === 0 && setupData?.plansPaused) {
-   setupPlanChoice = null;
-   showSetupStep(1);
-  } else if (setupStep === 0) {
+  if (setupStep === 0) {
    const plan = setupForm.querySelector('input[name="plan"]:checked')?.value;
    if (!plan) { setupStatus.textContent = 'Choose a plan.'; return; }
    const cycle = setupForm.elements.billing_cycle.value;
@@ -1556,7 +1547,7 @@ function renderBillingPlans(){
   const label=document.createElement('label');label.className='billing-plan';
   const input=document.createElement('input');input.type='radio';input.name='plan';input.value=plan.key;input.checked=chosen===plan.key;
   const name=document.createElement('strong');name.textContent=plan.name;
-  const price=document.createElement('span');price.className='billing-price';const amount=plan.price_minor?.[cycle];price.textContent=amount==null?'Price on request':billingMoney(amount,plan.currency)+(cycle==='yearly'?' / year':' / month');
+  const price=document.createElement('span');price.className='billing-price';const amount=plan.price_minor?.[cycle];price.textContent=plan.free_testing?'Free while testing':amount==null?'Price on request':billingMoney(amount,plan.currency)+(cycle==='yearly'?' / year':' / month');
   const limits=document.createElement('small');limits.className='muted';limits.textContent=plan.limits.ai_chats.toLocaleString()+' AI chats · '+plan.limits.whatsapp_messages.toLocaleString()+' WhatsApp · '+plan.limits.ai_call_minutes.toLocaleString()+' call min'+(plan.dedicated_number?.included?' · own AI number included':'');
   label.append(input,name,price,limits);
   if(sub?.status==='active'&&sub.plan===plan.key&&sub.billing_cycle===cycle){const tag=document.createElement('span');tag.className='tag tag-ok';tag.textContent='Current';label.append(tag)}
@@ -1576,7 +1567,7 @@ function renderCart(){
  const line=(name,value,cls)=>{const li=document.createElement('li');if(cls)li.className=cls;const a=document.createElement('span');a.textContent=name;const b=document.createElement('span');b.textContent=value;li.append(a,b);lines.append(li)};
  if(!plan){billingEl('cart-total').textContent='—';return}
  const price=plan.price_minor?.[cycle];
- line(plan.name+' plan ('+cycle+')',price==null?'Price on request':billingMoney(price,plan.currency),'cart-plan');
+ line(plan.name+' plan ('+cycle+')',plan.free_testing?'Free (testing)':price==null?'Price on request':billingMoney(price,plan.currency),'cart-plan');
  const tools=[...billingForm.querySelectorAll('input[name="tool"]:checked')].map(i=>i.value);
  for(const t of tools)line(TOOL_NAMES[t],'Included','cart-tool');
  if(!tools.length)line('No tools selected','—','cart-tool cart-empty');
@@ -1657,7 +1648,7 @@ function renderPlanIntegrations(data){
 async function loadBilling(){
  if(!restaurantId||!billingEl('billing'))return;const id=restaurantId;
  const [data,plans]=await Promise.all([api('/api/restaurants/'+id+'/billing'),api('/api/restaurants/'+id+'/subscription').catch(()=>({plans:[]}))]);
- if(id===restaurantId){showBilling(data,plans.plans);if(plans.plans_paused){const s=billingEl('billing-summary');if(s)s.textContent=plans.plans_message;}}
+ if(id===restaurantId){showBilling(data,plans.plans);const note=billingEl('billing-note');if(note&&plans.free_testing&&!note.textContent)note.textContent=plans.free_testing_message;}
  return data;
 }
 // Opens Plans & billing with the plan chosen during setup already in the cart.
@@ -1747,6 +1738,7 @@ billingForm?.addEventListener('submit',async event=>{
  button.disabled=true;note.textContent='Opening secure payment…';
  try{
   const data=await api('/api/restaurants/'+restaurantId+'/billing/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan:plan.key,billing_cycle:billingCycle(),tools,dedicated_number:billingEl('billing-number').checked&&!plan.dedicated_number?.included})});
+  if(data.activated){note.textContent='Plan activated free for testing. No payment taken.';await loadBilling();button.disabled=false;return}
   note.textContent='Redirecting to Stripe…';location.assign(data.url);
  }catch(e){note.textContent=e.message;button.disabled=false}
 });
