@@ -8,8 +8,10 @@ import { assignRegistrationNumber } from './registration-voice.js';
 import { getUsdRates, FX_ATTRIBUTION } from './fx-rates.js';
 import { voiceUsageEntry } from './voice-limits.js';
 import { defaultCurrency } from './registration-core.js';
+import { localNumberDeps, getLocalNumber, quoteLocalNumber, uploadLocalNumberDocument, confirmLocalNumber } from './local-numbers.js';
+import { provisionSubscriptionNumber } from './voice-autoprovision.js';
 
-export function onboardingRouter(pool, { assignVoiceNumber = assignRegistrationNumber, loadRates = getUsdRates } = {}) {
+export function onboardingRouter(pool, { assignVoiceNumber = assignRegistrationNumber, loadRates = getUsdRates, localDeps = () => ({ ...localNumberDeps(), loadRates, provision: provisionSubscriptionNumber }) } = {}) {
  const router = express.Router();
  // Restaurant admins (or the super admin) only; every query below is scoped by req.restaurantId.
  const restaurantAdmin = async (req, res, next) => {
@@ -74,6 +76,27 @@ export function onboardingRouter(pool, { assignVoiceNumber = assignRegistrationN
  router.post(base + '/integrations/finish', requireAuth, restaurantAdmin, async (req, res) => {
   const result = await finishSetup(pool, req.restaurantId, { assignVoiceNumber, baseUrl: process.env.PUBLIC_BASE_URL });
   if (result.status === 200) await audit(pool, { actorUserId: req.user.id, restaurantId: req.restaurantId, action: 'setup.finish' });
+  res.status(result.status).json(result.body);
+ });
+
+ // AI Caller local number (Forward my calls): quote in the restaurant's own country, required
+ // documents, and the owner's price confirmation. Nothing is bought without that confirmation.
+ router.get(base + '/local-number', requireAuth, restaurantAdmin, async (req, res) => {
+  const result = await getLocalNumber(pool, req.restaurantId);
+  res.status(result.status).json(result.body);
+ });
+ router.post(base + '/local-number/quote', requireAuth, restaurantAdmin, async (req, res) => {
+  const result = await quoteLocalNumber(pool, req.restaurantId, localDeps());
+  res.status(result.status).json(result.body);
+ });
+ router.post(base + '/local-number/document', requireAuth, restaurantAdmin, async (req, res) => {
+  const result = await uploadLocalNumberDocument(pool, req.restaurantId, req.body, localDeps());
+  if (result.status === 200) await audit(pool, { actorUserId: req.user.id, restaurantId: req.restaurantId, action: 'local_number.document' });
+  res.status(result.status).json(result.body);
+ });
+ router.post(base + '/local-number/confirm', requireAuth, restaurantAdmin, async (req, res) => {
+  const result = await confirmLocalNumber(pool, req.restaurantId, req.body, localDeps(), req.user.id);
+  if (result.status === 200) await audit(pool, { actorUserId: req.user.id, restaurantId: req.restaurantId, action: 'local_number.confirm_price:' + String(req.body.currency).replace(/[^A-Z]/g, '').slice(0, 3) + ':' + (Number(req.body.monthly_minor) || 0) });
   res.status(result.status).json(result.body);
  });
  return router;

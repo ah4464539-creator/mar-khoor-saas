@@ -21,7 +21,8 @@ test('telnyx search builds the documented query and keeps only voice-capable E.1
  assert.equal(parsed.searchParams.get('filter[country_code]'),'AE');
  assert.equal(parsed.searchParams.get('filter[phone_number_type]'),'local');
  assert.equal(headers.Authorization,'Bearer KEY');
- assert.deepEqual(result,[{phone_number:'+971400000001',monthly_cost:'4.5',upfront_cost:'1',currency:'USD'}]);
+ assert.deepEqual(parsed.searchParams.getAll('filter[features][]'),['voice']);
+ assert.deepEqual(result,[{phone_number:'+971400000001',phone_number_type:'local',country_code:'AE',monthly_cost:'4.5',upfront_cost:'1',currency:'USD'}]);
  await assert.rejects(searchNumbers({apiKey:'k',country:'ae',fetcher}),/Invalid country/);
 });
 
@@ -32,7 +33,7 @@ test('telnyx order posts the number, includes a requirement group only when give
  await orderNumber({apiKey:'k',phoneNumber:'+971400000001',requirementGroupId:'rg-9',fetcher});
  assert.equal(bodies[0].u,'https://api.telnyx.com/v2/number_orders');
  assert.deepEqual(bodies[0].body,{phone_numbers:[{phone_number:'+971400000001'}]});
- assert.equal(bodies[1].body.requirement_group_id,'rg-9');
+ assert.deepEqual(bodies[1].body.phone_numbers,[{phone_number:'+971400000001',requirement_group_id:'rg-9'}]); // per number, as Telnyx documents
  await assert.rejects(orderNumber({apiKey:'k',phoneNumber:'12345',fetcher}),/Invalid phone/);
  await assert.rejects(orderNumber({apiKey:'k',phoneNumber:'+971400000001',fetcher:async()=>bad(422,{errors:[{detail:'Requirement group required'}]})}),/Requirement group required/);
  await assert.rejects(orderNumber({apiKey:'k',phoneNumber:'+971400000001',fetcher:async()=>ok({data:{}})}),/no order id/);

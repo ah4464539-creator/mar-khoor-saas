@@ -3,8 +3,10 @@
 // Runs when the super admin confirms a subscription payment (status -> active) for a plan that
 // includes a dedicated number (Premium, Enterprise). Steps, each safe to repeat:
 //   1. make sure the restaurant has exactly one active Vapi assistant (copy the template if none);
-//   2. if the restaurant has no number yet, search Telnyx in its country and pick the first number
-//      whose provider cost is known and within the configured caps;
+//   2. if the restaurant has no number yet AND the owner confirmed the local-number price
+//      (src/local-numbers.js), search Telnyx in the restaurant's own country only (the number type the
+//      owner was quoted) and pick the first number whose provider cost is known, within the caps and
+//      not above the cost the owner confirmed. No confirmation = nothing is bought;
 //   3. claim it in restaurant_numbers (one subscription number per restaurant, enforced by a unique
 //      key), order it from Telnyx, and import it into Vapi bound to the assistant.
 // Countries that need documents leave the number "pending provider"; the retry job finishes it.
@@ -18,6 +20,7 @@ import { cloneAssistant } from './providers/vapi-assistants.js';
 import { femaleVoice } from './vapi-voice.js';
 import { retryNumber } from './provisioning.js';
 import { planCatalog } from './subscriptions.js';
+import { confirmedLocalRequest, LOCAL_UNAVAILABLE_MESSAGE } from './local-numbers.js';
 
 export function autoProvisionDeps(env = process.env) {
   const cap = (value, fallback) => {
@@ -130,19 +133,49 @@ export async function provisionSubscriptionNumber(pool, restaurantId, baseDeps =
     return result('needs_review', 'A purchase for ' + row.phone_number + ' is in progress or its outcome is unknown. Check the Telnyx portal before doing anything else.');
   }
 
+  // A route that names another provider (or "unavailable") blocks automatic purchase; no route = Telnyx.
   const [routes] = await pool.execute('SELECT provider,mode FROM number_routes WHERE country_code=? LIMIT 1', [restaurant.country_code]);
-  if (!routes.length || routes[0].provider !== 'telnyx' || routes[0].mode === 'unavailable')
-    return result('unavailable', 'Automatic numbers are not set up for ' + restaurant.country_code + ' yet. Add a Telnyx route for this country in "Phone numbers by country".');
+  if (routes.length && (routes[0].provider !== 'telnyx' || routes[0].mode === 'unavailable'))
+    return result('unavailable', LOCAL_UNAVAILABLE_MESSAGE + '.');
+
+  // Never buy without the owner confirming the price of a number in their own country.
+  let request;
+  try { request = await confirmedLocalRequest(pool, restaurantId); }
+  catch { return result('failed', 'Database unavailable.'); }
+  if (!request || request.country_code !== restaurant.country_code) {
+    const detail = 'Check and confirm the monthly price of your local AI Caller number (Setup → AI Caller). Nothing is bought before you confirm.';
+    await markCaller(pool, restaurantId, 'pending', detail);
+    return result('needs_confirmation', detail);
+  }
+  if (request.requirements_status === 'declined') {
+    const detail = 'The phone company declined the documents for your local number. Send new documents in Setup → AI Caller, or use Connect my own number.';
+    await markCaller(pool, restaurantId, 'pending', detail);
+    return result('needs_documents', detail);
+  }
 
   let assistantId;
   try { assistantId = await ensureAssistant(pool, restaurant, deps); }
   catch (error) { return result(error.needsReview ? 'needs_review' : 'failed', 'Could not prepare the voice assistant: ' + error.message); }
 
   let candidates;
-  try { candidates = await searchNumbers({ apiKey: deps.telnyxKey, country: restaurant.country_code, limit: 10, fetcher: deps.fetcher }); }
+  try { candidates = await searchNumbers({ apiKey: deps.telnyxKey, country: restaurant.country_code, type: request.number_type || 'local', limit: 10, fetcher: deps.fetcher }); }
   catch (error) { return result('failed', 'Telnyx search failed: ' + error.message + '. It will be retried.'); }
-  const choice = pickNumber(candidates, deps);
-  if (!choice) return result('unavailable', 'No Telnyx number in ' + restaurant.country_code + ' fits the cost limit (US$' + deps.maxMonthlyUsd + '/month, US$' + deps.maxUpfrontUsd + ' upfront). Raise TELNYX_MAX_MONTHLY_USD or buy one by hand.');
+  candidates = candidates.filter(item => item.country_code === restaurant.country_code);
+  if (!candidates.length) {
+    await pool.execute("UPDATE local_number_requests SET status='unavailable',last_error=? WHERE restaurant_id=? AND status='confirmed'", ['No local number left in ' + restaurant.country_code + '.', restaurantId]).catch(() => {});
+    await markCaller(pool, restaurantId, 'pending', LOCAL_UNAVAILABLE_MESSAGE + '.');
+    return result('unavailable', LOCAL_UNAVAILABLE_MESSAGE + '.');
+  }
+  // Never pay the provider more than the cost behind the price the owner confirmed.
+  const confirmedMonthly = Number(request.provider_monthly_usd_cents) / 100, confirmedUpfront = Number(request.provider_upfront_usd_cents ?? 0) / 100;
+  const choice = pickNumber(candidates, { maxMonthlyUsd: Math.min(deps.maxMonthlyUsd, confirmedMonthly), maxUpfrontUsd: Math.min(deps.maxUpfrontUsd, confirmedUpfront) });
+  if (!choice) {
+    // The price went up: send the owner back to confirm the new price (the old quote is expired).
+    await pool.execute("UPDATE local_number_requests SET status='quoted',quote_expires_at=NOW(),last_error=? WHERE restaurant_id=? AND status='confirmed'", ['The local number price changed. Check the new price and confirm again.', restaurantId]).catch(() => {});
+    const detail = 'The local number price changed. Check the new price and confirm again (Setup → AI Caller).';
+    await markCaller(pool, restaurantId, 'pending', detail);
+    return result('needs_confirmation', detail);
+  }
 
   let rowId;
   try {
@@ -158,7 +191,7 @@ export async function provisionSubscriptionNumber(pool, restaurantId, baseDeps =
   const reference = 'mar-khoor-sub-' + restaurantId + '-' + randomUUID();
   let ordered;
   try {
-    ordered = await orderNumber({ apiKey: deps.telnyxKey, phoneNumber: choice.phone_number, requirementGroupId: deps.requirementGroup(restaurant.country_code), customerReference: reference, fetcher: deps.fetcher });
+    ordered = await orderNumber({ apiKey: deps.telnyxKey, phoneNumber: choice.phone_number, requirementGroupId: request.requirement_group_id || deps.requirementGroup(restaurant.country_code), customerReference: reference, fetcher: deps.fetcher });
   } catch (error) {
     if (error.providerStatus) {
       // Telnyx answered with an error: nothing was bought. Free the slot so a later run can try again.
@@ -171,6 +204,7 @@ export async function provisionSubscriptionNumber(pool, restaurantId, baseDeps =
     return result('needs_review', 'Telnyx did not answer; check the Telnyx portal for reference ' + reference + '.', { customer_reference: reference });
   }
   await pool.execute('UPDATE restaurant_numbers SET provider_order_id=? WHERE id=?', [ordered.orderId, rowId]);
+  await pool.execute("UPDATE local_number_requests SET status='ordered' WHERE restaurant_id=? AND status='confirmed'", [restaurantId]).catch(() => {});
   const row = { id: rowId, restaurant_id: restaurantId, plan_order_id: null, phone_number: choice.phone_number };
   if (ordered.status !== 'success') {
     await pool.execute("UPDATE restaurant_numbers SET status='pending_provider' WHERE id=?", [rowId]);

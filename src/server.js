@@ -19,6 +19,7 @@ import { registrationRouter } from './registration.js';
 import { plansRouter } from './plans.js';
 import { startWhatsAppAIWorker } from './whatsapp-ai-worker.js';
 import { retryPendingSubscriptionNumbers } from './voice-autoprovision.js';
+import { refreshRequirementStatuses } from './local-numbers.js';
 import { sitesRouter } from './sites.js';
 import { widgetRouter } from './widget.js';
 import { billingRouter, billingWebhookRouter } from './billing.js';
@@ -183,6 +184,8 @@ app.listen(port, () => {
     retryPendingSubscriptionNumbers(pool)
       .then(outcomes => { if (outcomes.length) console.log(JSON.stringify({ event: 'voice_number_retry', checked: outcomes.length, active: outcomes.filter(o => o.status === 'active').length })); })
       .catch(() => {});
+    // Local-number documents: pending review -> active / declined (read-only, never buys).
+    refreshRequirementStatuses(pool).catch(() => {});
   }, 15 * 60 * 1000);
   voiceRetry.unref();
 });

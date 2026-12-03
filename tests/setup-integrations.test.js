@@ -94,7 +94,8 @@ test('no free AI number gives a clear pending message', async () => {
   const result = await finishSetup(pool, 4, { assignVoiceNumber: async () => ({ status: 'pending' }) });
   const caller = result.body.integrations.find(i => i.kind === 'ai_caller');
   assert.equal(caller.status, 'pending');
-  assert.match(caller.detail, /No AI Caller number is free/);
+  assert.match(caller.detail, /confirm the monthly price of a local number in your country/);
+  assert.match(caller.detail, /Nothing is bought before you confirm/);
 });
 
 test('invalid setup is rejected before touching the database; database errors are 503', async () => {

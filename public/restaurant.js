@@ -1126,7 +1126,19 @@ function adaptCallOptions() {
  const pk = setupCountry === 'PK';
  for (const option of select.options) option.textContent = CALL_MODE_TEXT[option.value] + (pk && option.value === 'import' ? ' (recommended, cheaper)' : pk && option.value === 'new' ? ' (costs more in Pakistan)' : '');
  hint.hidden = !pk;
- hint.textContent = 'Put a spare SIM, a landline or your office number on the AI Caller: the call minutes are included and there is no number fee.';
+ hint.textContent = 'Recommended in Pakistan: put a spare SIM, a PTCL line or your office number on the AI Caller ("Connect my own number"). The call minutes are included, there is no number fee and no documents are needed. A new Pakistani number from us adds a monthly fee, needs CNIC and address documents, and approval can take days.';
+}
+// "Forward my calls" (and a new number): the AI number is always local to the business's country.
+// The panel shows its monthly price in the owner's currency and the documents the phone company needs.
+function showLocalNumber() {
+ const box = document.querySelector('#setup-local-number');
+ if (!box || !window.mkLocalNumber) return;
+ const mode = setupForm.elements.ai_caller_mode?.value;
+ if (setupForm.elements.ai_caller_skip?.checked || (mode !== 'forward' && mode !== 'new')) { box.replaceChildren(); return; }
+ window.mkLocalNumber.render(box, { api, restaurantId, onUseOwn: () => {
+  const select = setupForm.elements.ai_caller_mode;
+  if (select) { select.value = 'import'; select.dispatchEvent(new Event('change', { bubbles: true })); }
+ } });
 }
 function fillConnectStep() {
  adaptCallOptions();
@@ -1141,6 +1153,7 @@ function fillConnectStep() {
   setupForm.elements[item.kind + '_skip'].checked = item.status === 'skipped';
  }
  syncConnectStep();
+ showLocalNumber();
 }
 
 function syncConnectStep() {
@@ -1195,6 +1208,18 @@ function summarise() {
  const payNow = document.querySelector('#pay-now');
  if (payNow) { payNow.hidden = !sub || sub.status === 'active'; openSetup.classList.toggle('btn-primary', payNow.hidden); openSetup.classList.toggle('btn-ghost', !payNow.hidden); }
  statusList(setupProgress, setupData.integrations.filter(item => item.status !== 'not_started'));
+ showLocalNumberCard();
+}
+// Dashboard: local number request status (price confirmed, documents pending review / active).
+async function showLocalNumberCard() {
+ const card = document.querySelector('#local-number-card'), box = document.querySelector('#local-number-status');
+ if (!card || !box || !window.mkLocalNumber || !restaurantId) return;
+ try {
+  const data = await api('/api/restaurants/' + restaurantId + '/local-number');
+  const status = data.local_number?.status;
+  card.hidden = !status || status === 'none';
+  if (!card.hidden) window.mkLocalNumber.render(box, { api, restaurantId, onUseOwn: () => document.querySelector('#own-line-card')?.scrollIntoView({ behavior: 'smooth' }) });
+ } catch { card.hidden = true; }
 }
 
 var setupCountry = '';
@@ -1329,6 +1354,7 @@ document.querySelector('#pay-now')?.addEventListener('click', () => { const sub 
 openSetup.addEventListener('click', () => { showSetupStep(0); renderPlans(); fillConnectStep(); setupDialog.showModal(); });
 setupForm.addEventListener('change', event => {
  if (event.target.name === 'billing_cycle') renderPlans();
+ if (event.target.name === 'ai_caller_mode' || event.target.name === 'ai_caller_skip') showLocalNumber();
  syncConnectStep();
  if (setupStep === 2) showSetupStep(2); // refresh the button label for the chosen website path
 });
