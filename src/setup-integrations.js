@@ -4,6 +4,7 @@
 // No express import: testable with mock pools.
 import { normalizePhone } from './order-fulfillment.js';
 import { numberSalesEnabled, NUMBER_SALES_OFF_MESSAGE } from './number-sales.js';
+import { LOCAL_UNAVAILABLE_MESSAGE, ensureLocalNumbersTable } from './local-numbers.js';
 
 export const KINDS = Object.freeze(['whatsapp', 'ai_caller', 'website']);
 export const MODES = Object.freeze({
@@ -89,6 +90,24 @@ async function activeVoiceNumber(pool, restaurantId) {
   return numbers[0]?.phone_number ?? null;
 }
 
+// The owner's local-number request (src/local-numbers.js) decides what the setup box says.
+const REVIEW_TEXT = { pending_review: 'pending review', action_required: 'more information needed', declined: 'declined', active: 'active' };
+async function localRequest(pool, restaurantId) {
+  let row;
+  try {
+    await ensureLocalNumbersTable(pool);
+    const [rows] = await pool.execute('SELECT status,requirements_status FROM local_number_requests WHERE restaurant_id=? LIMIT 1', [restaurantId]);
+    row = rows[0];
+  } catch { return null; }
+  if (!row) return null;
+  if (row.status === 'unavailable') return { status: 'pending', detail: LOCAL_UNAVAILABLE_MESSAGE + '.' };
+  if (!['confirmed', 'ordered'].includes(row.status)) return null;
+  const review = REVIEW_TEXT[row.requirements_status];
+  if (row.requirements_status === 'declined')
+    return { status: 'pending', detail: 'Local number documents: declined by the phone company. Send new documents (AI Caller → Local number) or use Connect my own number.' };
+  return { status: 'pending', detail: 'Local number price confirmed' + (review ? ' · documents: ' + review : '') + '. The number is bought and connected right after your plan payment is confirmed.' };
+}
+
 async function connectAiCaller(pool, restaurantId, entry, deps) {
   let number = await activeVoiceNumber(pool, restaurantId);
   if (!number && entry.mode === 'forward' && deps.assignVoiceNumber) {
@@ -101,9 +120,13 @@ async function connectAiCaller(pool, restaurantId, entry, deps) {
   if (number && entry.mode === 'forward')
     return { status: 'connected', detail: 'Your AI Caller number is ' + number + '. Forward calls from ' + entry.value + ' to it (ask your phone provider for "call forwarding").' };
   if (number) return { status: 'connected', detail: 'AI Caller is answering on ' + number + '.' };
-  if (entry.mode === 'forward') return { status: 'pending', detail: 'No AI Caller number is free in your country yet. We will assign one and show it here.' };
+  if (entry.mode === 'forward' || entry.mode === 'new') {
+    const local = await localRequest(pool, restaurantId);
+    if (local) return local;
+  }
+  if (entry.mode === 'forward') return { status: 'pending', detail: 'Check and confirm the monthly price of a local number in your country (AI Caller → Local number). Nothing is bought before you confirm.' };
   if (entry.mode === 'import') return { status: 'pending', detail: 'Open AI receptionist → Use your own number to connect ' + entry.value + ' (spare SIM, landline or office phone system).' };
-  return { status: 'pending', detail: 'A new local number will be bought for you after your plan payment is confirmed.' };
+  return { status: 'pending', detail: 'Confirm the monthly price of your new local number (AI Caller → Local number). It is bought only after you confirm and your plan payment is confirmed.' };
 }
 
 async function connectWebsite(pool, restaurantId, entry, deps) {

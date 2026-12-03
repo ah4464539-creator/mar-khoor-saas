@@ -41,3 +41,10 @@ The Hostinger PR previews (`*.hostingersite.com` links on each PR) start with th
 
 ## CI
 GitHub Actions `Node checks`: syntax check, MariaDB schema + dated migrations, all tests including real-MariaDB integration tests. Green CI does not prove live provider connectivity.
+
+## Private test mode (website unpublished, plans paused)
+Set in hPanel → Node.js → Environment variables (add one at a time; never replace the whole list):
+- Leave `PUBLIC_SITE_ENABLED` unset: `/`, about, contact and build-plan show a "coming soon" page; `robots.txt` disallows everything; `sitemap.xml` is 404. Owner login (`/restaurant.html`), super admin, APIs, provider webhooks, restaurant websites (`/r/<slug>` and their own domains), privacy and billing policy pages and `/register.html` (noindex) keep working.
+- Leave `PLANS_ENABLED` unset: no new plan, plan order or paid tool can be bought (409 "Plans are paused…"). Active plans are not touched. Free test tools (`FREE_TOOLS_FOR_TESTING`) still switch on. The super admin can still set a plan for a business.
+- Greece AI-calling test: `VOICE_AUTOPROVISION_ENABLED=1`, `NUMBER_SALES_COUNTRIES=GR`, `AI_CALLING_TEST_RESTAURANT_IDS=<test business id>` plus the Telnyx/Vapi keys. The owner still has to confirm the local number price before anything is bought.
+- Going live again: set `PUBLIC_SITE_ENABLED=1` and `PLANS_ENABLED=1`.

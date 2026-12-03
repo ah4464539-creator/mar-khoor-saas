@@ -264,6 +264,7 @@
    </div>
    <p class="small" id="own-line-note" role="status"></p>
    <div id="own-line-details" translate="no"></div></section>
+  <section class="card card-pad bk-card" id="local-number-card" hidden><div class="card-head"><div><h2>Local AI number</h2><p class="small muted">Your AI number in your own country: forwarding to it is a local call.</p></div></div><div id="local-number-status" translate="yes"></div></section>
   <section class="card card-pad bk-card"><div class="card-head"><div><h2>What the AI should know</h2><p class="small muted">Short facts and wishes for WhatsApp AI and AI calls, for example: "Parking is free behind the building. We do not take card. Ask new patients to bring old reports."</p></div></div>
    <textarea class="input" id="ai-notes" rows="5" maxlength="1000"></textarea>
    <div class="bk-inline ai-save"><span class="small muted" id="ai-notes-count"></span><button type="button" class="btn btn-primary" id="ai-notes-save">Save notes</button></div>
@@ -593,6 +594,7 @@
 <option value="import">Connect my own number</option>
 </select></div>
 <p class="hint" id="setup-call-hint" hidden></p>
+<div id="setup-local-number" translate="yes"></div>
 <label class="check setup-skip"><input type="checkbox" name="ai_caller_skip"> Skip AI Caller for now</label>
 </div>
 </div>
@@ -676,11 +678,12 @@
 <script src="/own-line.js?v=20261127-2"></script>
 <script src="/whatsapp-connect.js?v=20261128-1"></script>
 <script src="/call-forwarding.js?v=20261122-1"></script>
+<script src="/local-number.js?v=20261203-1"></script>
 <script src="/site-content.js?v=20261122-1"></script>
 <script src="/owner-app.js?v=20261122-2"></script>
 <script src="/bookings.js?v=20261122-12"></script>
 <script src="/call-history.js?v=20261126-1"></script>
-<script type="module" src="/restaurant.js?v=20261128-f1"></script>
+<script type="module" src="/restaurant.js?v=20261203-t1"></script>
 <script>document.getElementById("login-show-password")?.addEventListener("change",function(){document.getElementById("password").type=this.checked?"text":"password"});</script>
 <script src="/side-motion.js?v=20261128-1" defer></script>
 <script src="/motion.js?v=20261129-theme" defer></script>

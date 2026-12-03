@@ -14,8 +14,10 @@ const deps = fetcher => ({
 });
 
 // In-memory stand-in for the tables this flow touches.
-function fakeDb({ plan = 'premium', status = 'active', country = 'US', route = { provider: 'telnyx', mode: 'manual' }, assistants = [], numbers = [] } = {}) {
-  const db = { sub: { plan_key: plan, status }, assistants: [...assistants], numbers: [...numbers], integrations: [], log: [] };
+// The owner's confirmed local-number price (src/local-numbers.js): without it nothing is bought.
+const confirmed = (country = 'US') => ({ restaurant_id: 7, country_code: country, number_type: 'local', status: 'confirmed', provider_monthly_usd_cents: 1000, provider_upfront_usd_cents: 1000, requirement_group_id: null, requirements_status: 'none' });
+function fakeDb({ plan = 'premium', status = 'active', country = 'US', route = { provider: 'telnyx', mode: 'manual' }, assistants = [], numbers = [], request = confirmed(country) } = {}) {
+  const db = { sub: { plan_key: plan, status }, assistants: [...assistants], numbers: [...numbers], integrations: [], log: [], request };
   db.pool = {
     async execute(sql, args = []) {
       db.log.push(sql.split(' ').slice(0, 3).join(' '));
@@ -24,6 +26,9 @@ function fakeDb({ plan = 'premium', status = 'active', country = 'US', route = {
       if (sql.startsWith('SELECT phone_number FROM registration_voice_inventory')) return [[]];
       if (sql.startsWith("SELECT id,phone_number,status FROM restaurant_numbers WHERE restaurant_id=?")) return [db.numbers.filter(n => n.status !== 'failed').slice(-1)];
       if (sql.startsWith('SELECT provider,mode FROM number_routes')) return [route ? [route] : []];
+      if (sql.startsWith('CREATE TABLE IF NOT EXISTS local_number_requests')) return [{}];
+      if (sql.startsWith('SELECT * FROM local_number_requests')) return [db.request ? [{ ...db.request }] : []];
+      if (sql.startsWith('UPDATE local_number_requests')) { const m = sql.match(/SET status='(\w+)'/); if (m && db.request?.status === 'confirmed') db.request.status = m[1]; return [{}]; }
       if (sql.startsWith('SELECT assistant_id FROM voice_assistants')) return [db.assistants.map(id => ({ assistant_id: id }))];
       if (sql.startsWith('INSERT INTO voice_assistants')) { db.assistants.push(args[0]); return [{}]; }
       if (sql.startsWith('INSERT INTO restaurant_numbers')) {
@@ -122,7 +127,8 @@ test('paid Premium subscription: creates assistant, buys one Telnyx number and c
 });
 
 test('nothing is bought without payment, for Starter, without a route or without config', async () => {
-  for (const [options, expected] of [[{ status: 'pending_payment' }, 'skipped'], [{ plan: 'starter' }, 'skipped'], [{ route: null }, 'unavailable'], [{ route: { provider: 'telnyx', mode: 'unavailable' } }, 'unavailable']]) {
+  for (const [options, expected] of [[{ status: 'pending_payment' }, 'skipped'], [{ plan: 'starter' }, 'skipped'], [{ request: null }, 'needs_confirmation'], [{ request: confirmed('GR') }, 'needs_confirmation'],
+    [{ route: { provider: 'twilio', mode: 'manual' } }, 'unavailable'], [{ route: { provider: 'telnyx', mode: 'unavailable' } }, 'unavailable']]) {
     const db = fakeDb(options);
     const { fetcher, calls } = fakeProviders();
     const outcome = await provisionSubscriptionNumber(db.pool, 7, deps(fetcher));
@@ -137,8 +143,9 @@ test('nothing is bought without payment, for Starter, without a route or without
 test('too-expensive numbers are not bought; a refused order frees the slot', async () => {
   const pricey = fakeProviders({ numbers: [{ phone_number: '+12025550123', cost_information: { monthly_cost: '40.00', upfront_cost: '0', currency: 'USD' } }] });
   const db1 = fakeDb();
-  assert.equal((await provisionSubscriptionNumber(db1.pool, 7, deps(pricey.fetcher))).status, 'unavailable');
+  assert.equal((await provisionSubscriptionNumber(db1.pool, 7, deps(pricey.fetcher))).status, 'needs_confirmation', 'above the cap and the confirmed cost');
   assert.equal(db1.numbers.length, 0);
+  assert.equal(db1.request.status, 'quoted', 'the owner must check and confirm the new price');
   const refused = fakeProviders({ orderFails: true });
   const db2 = fakeDb();
   const outcome = await provisionSubscriptionNumber(db2.pool, 7, deps(refused.fetcher));

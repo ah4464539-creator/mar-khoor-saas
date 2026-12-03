@@ -19,6 +19,8 @@ import { registrationRouter } from './registration.js';
 import { plansRouter } from './plans.js';
 import { startWhatsAppAIWorker } from './whatsapp-ai-worker.js';
 import { retryPendingSubscriptionNumbers } from './voice-autoprovision.js';
+import { refreshRequirementStatuses } from './local-numbers.js';
+import { privateSite, plansOpen, PLANS_PAUSED_MESSAGE } from './launch-mode.js';
 import { sitesRouter } from './sites.js';
 import { widgetRouter } from './widget.js';
 import { billingRouter, billingWebhookRouter } from './billing.js';
@@ -81,6 +83,8 @@ app.use(express.json({ limit: '1mb' }));
 app.use(jsonGuard);
 // Verified restaurant domains (e.g. myrestaurant.pk) show that restaurant's website at "/".
 app.use(customDomainRouting(pool));
+// Private test mode: marketing pages show "coming soon" until PUBLIC_SITE_ENABLED=1 (src/launch-mode.js).
+app.use(privateSite());
 const publicDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
 // Android app links (Trusted Web Activity): express.static skips dot-folders, so serve this one explicitly.
 app.use('/.well-known', express.static(path.resolve(publicDirectory, '.well-known'), { maxAge: '1h' }));
@@ -108,6 +112,7 @@ app.use(express.static(publicDirectory, {
 // Baseline for every dynamic route (public pages, assistants, APIs); static files above are not counted.
 app.use(rateLimit({ windowMs: 60 * 1000, max: 600, name: 'baseline' }));
 app.post('/api/public/plan-quote', async (req, res) => {
+  if (!plansOpen()) return res.status(409).json({ error: PLANS_PAUSED_MESSAGE, code: 'plans_paused' });
   try {
     res.json(quotePlan(req.body, await loadCatalog(pool)));
   } catch (error) {
@@ -183,6 +188,8 @@ app.listen(port, () => {
     retryPendingSubscriptionNumbers(pool)
       .then(outcomes => { if (outcomes.length) console.log(JSON.stringify({ event: 'voice_number_retry', checked: outcomes.length, active: outcomes.filter(o => o.status === 'active').length })); })
       .catch(() => {});
+    // Local-number documents: pending review -> active / declined (read-only, never buys).
+    refreshRequirementStatuses(pool).catch(() => {});
   }, 15 * 60 * 1000);
   voiceRetry.unref();
 });

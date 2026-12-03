@@ -1064,6 +1064,13 @@ function rememberedPlan() {
 }
 
 function renderPlans() {
+ // Private test mode: plans cannot be chosen; the owner goes straight on to WhatsApp / AI Caller.
+ if (setupData?.plansPaused) {
+  const note = document.createElement('p');
+  note.className = 'hint'; note.textContent = setupData.plansMessage || 'Plans are paused right now.';
+  planOptions.replaceChildren(note);
+  return;
+ }
  const cycle = setupForm.elements.billing_cycle.value;
  const chosen = setupForm.querySelector('input[name="plan"]:checked')?.value || (planIntent && rememberedPlan()?.plan) || setupData.subscription?.plan || rememberedPlan()?.plan || 'starter';
  planOptions.replaceChildren(...setupData.plans.map(plan => {
@@ -1126,7 +1133,19 @@ function adaptCallOptions() {
  const pk = setupCountry === 'PK';
  for (const option of select.options) option.textContent = CALL_MODE_TEXT[option.value] + (pk && option.value === 'import' ? ' (recommended, cheaper)' : pk && option.value === 'new' ? ' (costs more in Pakistan)' : '');
  hint.hidden = !pk;
- hint.textContent = 'Put a spare SIM, a landline or your office number on the AI Caller: the call minutes are included and there is no number fee.';
+ hint.textContent = 'Recommended in Pakistan: put a spare SIM, a PTCL line or your office number on the AI Caller ("Connect my own number"). The call minutes are included, there is no number fee and no documents are needed. A new Pakistani number from us adds a monthly fee, needs CNIC and address documents, and approval can take days.';
+}
+// "Forward my calls" (and a new number): the AI number is always local to the business's country.
+// The panel shows its monthly price in the owner's currency and the documents the phone company needs.
+function showLocalNumber() {
+ const box = document.querySelector('#setup-local-number');
+ if (!box || !window.mkLocalNumber) return;
+ const mode = setupForm.elements.ai_caller_mode?.value;
+ if (setupForm.elements.ai_caller_skip?.checked || (mode !== 'forward' && mode !== 'new')) { box.replaceChildren(); return; }
+ window.mkLocalNumber.render(box, { api, restaurantId, onUseOwn: () => {
+  const select = setupForm.elements.ai_caller_mode;
+  if (select) { select.value = 'import'; select.dispatchEvent(new Event('change', { bubbles: true })); }
+ } });
 }
 function fillConnectStep() {
  adaptCallOptions();
@@ -1141,6 +1160,7 @@ function fillConnectStep() {
   setupForm.elements[item.kind + '_skip'].checked = item.status === 'skipped';
  }
  syncConnectStep();
+ showLocalNumber();
 }
 
 function syncConnectStep() {
@@ -1195,6 +1215,18 @@ function summarise() {
  const payNow = document.querySelector('#pay-now');
  if (payNow) { payNow.hidden = !sub || sub.status === 'active'; openSetup.classList.toggle('btn-primary', payNow.hidden); openSetup.classList.toggle('btn-ghost', !payNow.hidden); }
  statusList(setupProgress, setupData.integrations.filter(item => item.status !== 'not_started'));
+ showLocalNumberCard();
+}
+// Dashboard: local number request status (price confirmed, documents pending review / active).
+async function showLocalNumberCard() {
+ const card = document.querySelector('#local-number-card'), box = document.querySelector('#local-number-status');
+ if (!card || !box || !window.mkLocalNumber || !restaurantId) return;
+ try {
+  const data = await api('/api/restaurants/' + restaurantId + '/local-number');
+  const status = data.local_number?.status;
+  card.hidden = !status || status === 'none';
+  if (!card.hidden) window.mkLocalNumber.render(box, { api, restaurantId, onUseOwn: () => document.querySelector('#own-line-card')?.scrollIntoView({ behavior: 'smooth' }) });
+ } catch { card.hidden = true; }
 }
 
 var setupCountry = '';
@@ -1210,7 +1242,7 @@ async function loadSetup(restaurant) {
  try {
   const [plans, integrations, usage] = await Promise.all([api(setupUrl('/subscription')), api(setupUrl('/integrations')), api(setupUrl('/usage'))]);
   if (selection !== setupSelection) return;
-  setupData = {plans:plans.plans, subscription:plans.subscription, integrations:integrations.integrations, exchange:plans.exchange};
+  setupData = {plans:plans.plans, subscription:plans.subscription, integrations:integrations.integrations, exchange:plans.exchange, plansPaused:Boolean(plans.plans_paused), plansMessage:plans.plans_message||''};
   const remembered = rememberedPlan();
   if (remembered && (planIntent || !setupData.subscription)) setupForm.elements.billing_cycle.value = remembered.cycle === 'yearly' ? 'yearly' : 'monthly';
   else if (setupData.subscription) setupForm.elements.billing_cycle.value = setupData.subscription.billing_cycle;
@@ -1258,7 +1290,10 @@ async function advanceSetup() {
  const controls = [...setupForm.querySelectorAll('button,input,select')];
  controls.forEach(control => { control.disabled = true; });
  try {
-  if (setupStep === 0) {
+  if (setupStep === 0 && setupData?.plansPaused) {
+   setupPlanChoice = null;
+   showSetupStep(1);
+  } else if (setupStep === 0) {
    const plan = setupForm.querySelector('input[name="plan"]:checked')?.value;
    if (!plan) { setupStatus.textContent = 'Choose a plan.'; return; }
    const cycle = setupForm.elements.billing_cycle.value;
@@ -1329,6 +1364,7 @@ document.querySelector('#pay-now')?.addEventListener('click', () => { const sub 
 openSetup.addEventListener('click', () => { showSetupStep(0); renderPlans(); fillConnectStep(); setupDialog.showModal(); });
 setupForm.addEventListener('change', event => {
  if (event.target.name === 'billing_cycle') renderPlans();
+ if (event.target.name === 'ai_caller_mode' || event.target.name === 'ai_caller_skip') showLocalNumber();
  syncConnectStep();
  if (setupStep === 2) showSetupStep(2); // refresh the button label for the chosen website path
 });
@@ -1618,7 +1654,7 @@ function renderPlanIntegrations(data){
 async function loadBilling(){
  if(!restaurantId||!billingEl('billing'))return;const id=restaurantId;
  const [data,plans]=await Promise.all([api('/api/restaurants/'+id+'/billing'),api('/api/restaurants/'+id+'/subscription').catch(()=>({plans:[]}))]);
- if(id===restaurantId)showBilling(data,plans.plans);
+ if(id===restaurantId){showBilling(data,plans.plans);if(plans.plans_paused){const s=billingEl('billing-summary');if(s)s.textContent=plans.plans_message;}}
  return data;
 }
 // Opens Plans & billing with the plan chosen during setup already in the cart.

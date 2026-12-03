@@ -1,4 +1,5 @@
 // Routes for paying Mar-Khoor plans with Stripe.
+import { plansOpen, plansGate, PLANS_PAUSED_MESSAGE } from './launch-mode.js';
 import express from 'express';
 import { requireAuth } from './auth.js';
 import { audit, rateLimit } from './security.js';
@@ -74,7 +75,7 @@ export function billingRouter(pool, { config = billingConfig(), stripe = createS
   });
 
   router.post('/api/restaurants/:restaurantId/billing/checkout', requireAuth, restaurantAdmin,
-    rateLimit({ windowMs: 60000, max: 6, name: 'billing-checkout' }), async (req, res) => {
+    rateLimit({ windowMs: 60000, max: 6, name: 'billing-checkout' }), plansGate(), async (req, res) => {
       if (!config) return res.status(503).json({ error: 'Online payment is not available yet. The platform will confirm your payment manually.' });
       try {
         const current = await getSubscription(pool, req.restaurant.id);
@@ -136,6 +137,8 @@ export function billingRouter(pool, { config = billingConfig(), stripe = createS
           return res.status(503).json({ error: 'Could not activate the tool. Please try again in a minute.' });
         }
       }
+      // Paid tools are paused with the plans (free test tools above still switch on).
+      if (!plansOpen()) return res.status(409).json({ error: PLANS_PAUSED_MESSAGE, code: 'plans_paused' });
       if (!config) return res.status(503).json({ error: 'Online payment is not available yet. The platform will confirm your payment manually.' });
       try {
         await ensureToolsTable(pool);

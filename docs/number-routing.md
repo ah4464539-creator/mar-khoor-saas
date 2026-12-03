@@ -63,3 +63,18 @@ When the super admin presses **Confirm payment** under **Subscriptions** for a P
 Countries that need documents leave the number `pending provider`; a background job checks every 15 minutes and connects it when Telnyx activates it (it never buys anything). **Set up AI number** re-runs the steps by hand. Starter does not include a number. Restaurants keep their own number by forwarding calls to the AI number.
 
 Requirements: a Telnyx route for the country (mode `manual`) under **Phone numbers by country**; server settings `TELNYX_API_KEY`, `VAPI_API_KEY`, `VAPI_TEMPLATE_ASSISTANT_ID` (without them the panel says which are missing and nothing is bought). `VAPI_TELNYX_CREDENTIAL_ID` is optional: without it the Telnyx credential saved in Vapi (Integrations → Telnyx) is looked up; database migration `db/migrations/voice-autoprovision.sql` (after a backup).
+
+## AI Caller "Forward my calls": local number only (owner confirms the price)
+Forwarding is charged by the owner's phone company, so the AI number must be in the business's own country (domestic rate, never international).
+
+- **Before this change:** forward mode only took a pre-stocked number from `registration_voice_inventory` for `restaurants.country_code` (stocked by hand with `scripts/stock-registration-number.js`; no code path picked another country). Automatic purchases (`src/voice-autoprovision.js`) searched Telnyx in the restaurant's country, but bought **without** the owner seeing or confirming a price.
+- **Now** (`src/local-numbers.js`, owner API `/api/restaurants/:id/local-number`, panel `public/local-number.js`):
+  1. `POST …/local-number/quote` searches Telnyx in `restaurants.country_code` only: `local` numbers with voice first, then `national`. Results with a `+1` prefix outside the NANP countries, or whose Telnyx region is another country, are dropped. Nothing is ever searched in another country.
+  2. It reads `GET /v2/requirements` (country, number type, `ordering`) and returns the documents/fields needed (ID, VAT, address, LOI…). A requirement of type `action` makes the country "not available".
+  3. The price shown is the country route's `monthly_minor`/`setup_minor` when set (never below the provider cost), else the Telnyx cost; converted to the restaurant's currency with the plan FX rates (rounded up). The quote is held 15 minutes.
+  4. `POST …/local-number/document` uploads each required document (PDF/JPG/PNG, max 700 KB) to `POST /v2/documents`.
+  5. `POST …/local-number/confirm` needs `confirm_price: true` and the exact `monthly_minor` + `currency` shown. Address values go to `POST /v2/addresses`, then one `POST /v2/requirement_groups` is created. Review status (`pending_review`, `active`, `action_required`, `declined`) is refreshed every 15 minutes and shown in the setup box and the dashboard card "Local AI number".
+  6. The purchase still happens only in `provisionSubscriptionNumber` (paid plan / number add-on), and now **only with a confirmed request**, for the same number type and country, never above the confirmed provider cost (a higher price sends the owner back to confirm). The requirement group goes on the order's phone number entry.
+- No local number → the owner sees "Local number not available - use Connect my own number (SIM gateway / PBX) instead". No US fallback.
+- Pakistan: "Connect my own number" stays the default; the wizard explains the cost difference.
+- No country route = Telnyx is used (a route with another provider or mode `unavailable` blocks it). Migration: `db/migrations/2026-12-03-local-numbers.sql` (the app also creates the table on first use).
