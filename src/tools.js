@@ -2,6 +2,7 @@
 // Business AI and AI Calling. Owner-approved USD prices, converted to the restaurant's currency
 // like plans. AI Calling with a new number adds the number's real monthly cost (Telnyx).
 // No express import: testable with mock pools.
+import { freeTesting } from './launch-mode.js';
 import { convertUsdMinor } from './fx-rates.js';
 import { numberSalesEnabled } from './number-sales.js';
 
@@ -49,6 +50,7 @@ export function numberCostUsd(country, env = process.env) {
 /** Tools given away free while testing: FREE_TOOLS_FOR_TESTING="whatsapp" (comma list of tool keys).
  *  Empty by default. Turning it off stops new free activations; tools already activated stay active. */
 export function freeTestTools(env = process.env) {
+  if (freeTesting(env)) return new Set(TOOL_KEYS); // free testing: every tool is free
   return new Set(String(env.FREE_TOOLS_FOR_TESTING || '').split(',').map(key => key.trim()).filter(key => TOOL_KEYS.includes(key)));
 }
 

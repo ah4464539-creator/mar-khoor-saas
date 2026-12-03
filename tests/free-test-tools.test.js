@@ -1,6 +1,6 @@
 // FREE_TOOLS_FOR_TESTING: listed tools are switched on without payment; everything else still pays.
 import test from 'node:test';
-process.env.PLANS_ENABLED = '1'; // these tests cover selling plans (paused in private test mode, see src/launch-mode.js)
+process.env.PAYMENTS_ENABLED = '1'; // these tests cover paid plans (free testing is the default, see src/launch-mode.js)
 import assert from 'node:assert/strict';
 import express from 'express';
 import { useSessionStore } from '../src/auth.js';
@@ -11,9 +11,9 @@ import { freeTestTools, toolCatalog } from '../src/tools.js';
 const OWNER = 'c'.repeat(64), STRANGER = 'd'.repeat(64);
 
 test('free test tools come only from the env list of real tool keys', () => {
-  assert.deepEqual([...freeTestTools({})], []);
-  assert.deepEqual([...freeTestTools({ FREE_TOOLS_FOR_TESTING: ' whatsapp , bogus,calling' })], ['whatsapp', 'calling']);
-  const catalog = toolCatalog('USD', 'PK', { env: { FREE_TOOLS_FOR_TESTING: 'whatsapp' } });
+  assert.deepEqual([...freeTestTools({ PAYMENTS_ENABLED: '1' })], []);
+  assert.deepEqual([...freeTestTools({ PAYMENTS_ENABLED: '1', FREE_TOOLS_FOR_TESTING: ' whatsapp , bogus,calling' })], ['whatsapp', 'calling']);
+  const catalog = toolCatalog('USD', 'PK', { env: { PAYMENTS_ENABLED: '1', FREE_TOOLS_FOR_TESTING: 'whatsapp' } });
   assert.equal(catalog.find(t => t.key === 'whatsapp').free_test, true);
   assert.equal(catalog.find(t => t.key === 'calling').free_test, false);
   assert.equal(catalog.find(t => t.key === 'whatsapp').price_minor.monthly, 1900, 'the real price is kept');

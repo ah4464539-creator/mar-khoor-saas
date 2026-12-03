@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { privateSite, plansGate, numberSalesAllowedIn, numberSalesCountries, testRestaurantIds, isTestRestaurant, PLANS_PAUSED_MESSAGE } from '../src/launch-mode.js';
+import { freeTesting, FREE_TESTING_LABEL, numberSalesAllowedIn, numberSalesCountries, testRestaurantIds, isTestRestaurant } from '../src/launch-mode.js';
+import { planCatalog, chooseSubscription } from '../src/subscriptions.js';
+import { freeTestTools, TOOL_KEYS } from '../src/tools.js';
 import { onboardingRouter } from '../src/onboarding.js';
 
 async function serve(app, fn) {
@@ -9,51 +11,50 @@ async function serve(app, fn) {
   await new Promise(r => server.once('listening', r));
   try { return await fn('http://127.0.0.1:' + server.address().port); } finally { await new Promise(r => server.close(r)); }
 }
-function siteApp(env) {
-  const app = express();
-  app.use(privateSite({ env }));
-  app.use((req, res) => res.type('text').send('passed:' + req.path));
-  return app;
-}
 
-test('private site: marketing pages show "coming soon" and are not indexed', async () => {
-  await serve(siteApp({}), async base => {
-    for (const page of ['/', '/index.html', '/landing-v2.html', '/about.html', '/contact.html', '/build-plan.html', '/about', '/./index.html']) {
-      const r = await fetch(base + page);
-      assert.equal(r.status, 200, page);
-      assert.equal(r.headers.get('x-robots-tag'), 'noindex, nofollow', page);
-      assert.match(await r.text(), /coming soon/, page);
-    }
-    const robots = await fetch(base + '/robots.txt');
-    assert.equal(await robots.text(), 'User-agent: *\nDisallow: /\n');
-    assert.equal((await fetch(base + '/sitemap.xml')).status, 404);
-  });
+test('free testing is the default; PAYMENTS_ENABLED=1 turns payments back on', () => {
+  assert.equal(freeTesting({}), true);
+  assert.equal(freeTesting({ PAYMENTS_ENABLED: '0' }), true);
+  assert.equal(freeTesting({ PAYMENTS_ENABLED: '1' }), false);
+  assert.equal(FREE_TESTING_LABEL, 'Free while testing');
 });
 
-test('private site: dashboard, super admin, APIs, webhooks, restaurant sites and policies keep working', async () => {
-  await serve(siteApp({}), async base => {
-    for (const page of ['/restaurant.html', '/super-admin', '/api/public/plans', '/integrations/webhooks/whatsapp', '/r/urban-cafe', '/privacy.html', '/billing-policy.html', '/health', '/landing.css', '/register.html']) {
-      assert.equal(await (await fetch(base + page)).text(), 'passed:' + page, page);
-    }
-    const register = await fetch(base + '/register.html');
-    assert.equal(register.headers.get('x-robots-tag'), 'noindex, nofollow');
-    assert.equal(await (await fetch(base + '/', { method: 'POST' })).text(), 'passed:/');
-  });
+test('free testing: every plan costs 0 and is flagged, paid mode keeps real prices', () => {
+  const free = planCatalog('USD', { free: true });
+  assert.ok(free.length > 0);
+  for (const plan of free) {
+    assert.deepEqual(plan.price_minor, { monthly: 0, yearly: 0 });
+    assert.deepEqual(plan.base_price_minor, { monthly: 0, yearly: 0 });
+    assert.equal(plan.free_testing, true);
+    assert.equal(plan.dedicated_number.addon_price_minor, null);
+  }
+  const paid = planCatalog('USD', { free: false });
+  assert.ok(paid.some(plan => plan.price_minor.monthly > 0));
+  assert.ok(paid.every(plan => !plan.free_testing));
 });
 
-test('PUBLIC_SITE_ENABLED=1 publishes the website again', async () => {
-  await serve(siteApp({ PUBLIC_SITE_ENABLED: '1' }), async base => {
-    assert.equal(await (await fetch(base + '/')).text(), 'passed:/');
-    assert.equal(await (await fetch(base + '/robots.txt')).text(), 'passed:/robots.txt');
-  });
+test('free testing: choosing a plan activates it at once with price 0', async () => {
+  const writes = [];
+  const pool = {
+    execute: async (sql, args = []) => {
+      if (/SELECT currency FROM restaurants/.test(sql)) return [[{ currency: 'EUR' }]];
+      if (/FROM restaurant_subscriptions/.test(sql)) return [[{ plan_key: 'starter', billing_cycle: 'monthly', status: 'active', limits: '{}', currency: 'EUR', price_minor: 0 }]];
+      writes.push({ sql, args });
+      return [{ affectedRows: 1 }];
+    },
+  };
+  const result = await chooseSubscription(pool, 7, { plan: 'starter', billing_cycle: 'monthly' }, { free: true });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.free_testing, true);
+  const insert = writes.find(w => /INSERT INTO restaurant_subscriptions/.test(w.sql));
+  assert.match(insert.sql, /'active'/);
+  assert.doesNotMatch(insert.sql, /pending_payment/);
 });
 
-test('plans gate: paused by default, open with PLANS_ENABLED=1, super admin only where allowed', () => {
-  const run = (gate, user) => { let code = null, nextCalled = false; gate({ user }, { status: c => { code = c; return { json: () => {} }; } }, () => { nextCalled = true; }); return nextCalled ? 'next' : code; };
-  assert.equal(run(plansGate({ env: {} }), { platformRole: 'user' }), 409);
-  assert.equal(run(plansGate({ env: {} }), { platformRole: 'super_admin' }), 409);
-  assert.equal(run(plansGate({ env: {}, allowSuperAdmin: true }), { platformRole: 'super_admin' }), 'next');
-  assert.equal(run(plansGate({ env: { PLANS_ENABLED: '1' } }), { platformRole: 'user' }), 'next');
+test('free testing: every tool is free; paid mode uses FREE_TOOLS_FOR_TESTING only', () => {
+  assert.deepEqual([...freeTestTools({})].sort(), [...TOOL_KEYS].sort());
+  assert.deepEqual([...freeTestTools({ PAYMENTS_ENABLED: '1' })], []);
+  assert.deepEqual([...freeTestTools({ PAYMENTS_ENABLED: '1', FREE_TOOLS_FOR_TESTING: 'whatsapp' })], TOOL_KEYS.includes('whatsapp') ? ['whatsapp'] : []);
 });
 
 test('number sales countries and test businesses come from the environment', () => {
@@ -68,16 +69,17 @@ test('number sales countries and test businesses come from the environment', () 
   assert.equal(isTestRestaurant(4, { AI_CALLING_TEST_RESTAURANT_IDS: '12' }), false);
 });
 
-test('public price list is empty while plans are paused', async () => {
-  const old = process.env.PLANS_ENABLED;
-  delete process.env.PLANS_ENABLED;
+test('public price list stays published and shows free plans while testing', async () => {
+  const old = process.env.PAYMENTS_ENABLED;
+  delete process.env.PAYMENTS_ENABLED;
   try {
     const app = express(); app.use('/api', onboardingRouter({ execute: async () => [[]] }, { loadRates: async () => null }));
     await serve(app, async base => {
-      const body = await (await fetch(base + '/api/public/plans?country=GR')).json();
-      assert.deepEqual(body.plans, []);
-      assert.equal(body.paused, true);
-      assert.equal(body.message, PLANS_PAUSED_MESSAGE);
+      const r = await fetch(base + '/api/public/plans?country=GR');
+      assert.equal(r.status, 200);
+      const body = await r.json();
+      assert.ok(body.plans.length > 0);
+      assert.ok(body.plans.every(plan => plan.free_testing && plan.price_minor.monthly === 0));
     });
-  } finally { if (old !== undefined) process.env.PLANS_ENABLED = old; }
+  } finally { if (old !== undefined) process.env.PAYMENTS_ENABLED = old; }
 });

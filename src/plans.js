@@ -1,4 +1,3 @@
-import { plansGate } from './launch-mode.js';
 import express from 'express';
 import { requireAuth } from './auth.js';
 import { normalizeRoute } from './number-routes.js';
@@ -98,7 +97,7 @@ export function plansRouter(pool, { provision = provisionSubscriptionNumber } = 
  router.get('/restaurants/:restaurantId/plan-orders', requireAuth, restaurantAdmin, async (req, res) => {
   try { res.json({ orders: await listPlanOrders(pool, { restaurantId: req.restaurantId }) }); } catch { res.status(503).json({ error: 'Orders unavailable' }); }
  });
- router.post('/restaurants/:restaurantId/plan-orders', requireAuth, restaurantAdmin, plansGate({ allowSuperAdmin: true }), async (req, res) => {
+ router.post('/restaurants/:restaurantId/plan-orders', requireAuth, restaurantAdmin, async (req, res) => {
   const result = await createPlanOrder(pool, req.restaurantId, req.body);
   if (result.status === 201) await audit(pool, { actorUserId: req.user.id, restaurantId: req.restaurantId, action: 'plan_order.create' });
   res.status(result.status).json(result.body);

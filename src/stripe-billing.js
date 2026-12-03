@@ -241,7 +241,7 @@ export async function applyBillingEvent(pool, event, { stripe = null } = {}) {
       return record(pool, event, { ...outcome, result: 'amount_mismatch' });
     if (object.payment_status !== 'paid' && object.payment_status !== 'no_payment_required')
       return record(pool, event, { ...outcome, result: 'not_paid' });
-    const plan = planCatalog(currency).find(entry => entry.key === meta.plan);
+    const plan = planCatalog(currency, { free: false }).find(entry => entry.key === meta.plan);
     if (!plan || !['monthly', 'yearly'].includes(meta.cycle)) return record(pool, event, { ...outcome, result: 'rejected' });
     if (await seen(pool, event.id)) return { ...outcome, result: 'duplicate' };
 

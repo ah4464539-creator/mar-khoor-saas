@@ -1,4 +1,5 @@
 import test from 'node:test';
+process.env.PAYMENTS_ENABLED = '1'; // these tests cover paid plans (free testing is the default, see src/launch-mode.js)
 process.env.VOICE_AUTOPROVISION_ENABLED = '1'; // these tests cover selling new numbers (switched on here)
 import assert from 'node:assert/strict';
 import express from 'express';

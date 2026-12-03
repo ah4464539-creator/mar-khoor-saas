@@ -58,7 +58,8 @@ function render() {
     card.append(el('h2', plan.name), el('p', BLURBS[plan.key] || '', 'blurb'));
     const amount = plan.price_minor?.[current];
     const price = el('div', null, 'price');
-    if (amount == null) price.append(el('strong', 'Price on request'));
+    if (plan.free_testing) price.append(el('strong', 'Free while testing'));
+    else if (amount == null) price.append(el('strong', 'Price on request'));
     else price.append(el('strong', money(amount, plan.currency)), el('span', current === 'yearly' ? '/ year' : '/ month'));
     card.append(price);
     const usd = plan.currency !== plan.base_currency && plan.base_price_minor?.[current] != null
@@ -96,7 +97,7 @@ function updateSummary() {
   }
   const amount = plan.price_minor?.[current];
   summary.replaceChildren(el('strong', plan.name + ' · ' + (current === 'yearly' ? 'yearly' : 'monthly')), ' — ',
-    amount == null ? 'price confirmed during setup.' : money(amount, plan.currency) + (current === 'yearly' ? ' per year' : ' per month') + ', before taxes.');
+    plan.free_testing ? 'free while we test, no payment taken.' : amount == null ? 'price confirmed during setup.' : money(amount, plan.currency) + (current === 'yearly' ? ' per year' : ' per month') + ', before taxes.');
   const target = new URLSearchParams({ plan: plan.key, cycle: current });
   if (country.value) target.set('country', country.value);
   let signedIn = false;
