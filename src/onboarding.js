@@ -10,6 +10,7 @@ import { voiceUsageEntry } from './voice-limits.js';
 import { defaultCurrency } from './registration-core.js';
 import { localNumberDeps, getLocalNumber, quoteLocalNumber, uploadLocalNumberDocument, confirmLocalNumber } from './local-numbers.js';
 import { provisionSubscriptionNumber } from './voice-autoprovision.js';
+import { plansOpen, plansGate, PLANS_PAUSED_MESSAGE } from './launch-mode.js';
 
 export function onboardingRouter(pool, { assignVoiceNumber = assignRegistrationNumber, loadRates = getUsdRates, localDeps = () => ({ ...localNumberDeps(), loadRates, provision: provisionSubscriptionNumber }) } = {}) {
  const router = express.Router();
@@ -31,6 +32,7 @@ export function onboardingRouter(pool, { assignVoiceNumber = assignRegistrationN
  // Public price list for the "Build your plan" page: same catalog the dashboard uses, shown in the
  // currency a restaurant from that country would be billed in.
  router.get('/public/plans', async (req, res) => {
+  if (!plansOpen()) return res.json({ country: null, plans: [], paused: true, message: PLANS_PAUSED_MESSAGE, exchange: null });
   const country = typeof req.query?.country === 'string' && /^[A-Z]{2}$/.test(req.query.country) ? req.query.country : null;
   const currency = country ? defaultCurrency(country) : 'USD';
   try {
@@ -47,10 +49,11 @@ export function onboardingRouter(pool, { assignVoiceNumber = assignRegistrationN
    if (!restaurants.length) return res.status(404).json({ error: 'Restaurant not found' });
    const fx = await loadRates();
    res.json({ plans: planCatalog(restaurants[0].currency, { fx }), subscription: await getSubscription(pool, req.restaurantId),
+    plans_paused: !plansOpen(), plans_message: plansOpen() ? null : PLANS_PAUSED_MESSAGE,
     exchange: fx ? { source: fx.source, as_of: fx.asOf, attribution: fx.source === 'exchangerate-api' ? FX_ATTRIBUTION : null } : null });
   } catch { res.status(503).json({ error: 'Plans unavailable' }); }
  });
- router.put(base + '/subscription', requireAuth, restaurantAdmin, async (req, res) => {
+ router.put(base + '/subscription', requireAuth, restaurantAdmin, plansGate({ allowSuperAdmin: true }), async (req, res) => {
   const result = await chooseSubscription(pool, req.restaurantId, req.body, { fx: await loadRates() });
   if (result.status === 200) await audit(pool, { actorUserId: req.user.id, restaurantId: req.restaurantId, action: 'subscription.choose:' + req.body.plan + ':' + req.body.billing_cycle });
   res.status(result.status).json(result.body);

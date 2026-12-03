@@ -1,4 +1,5 @@
 import test from 'node:test';
+process.env.PLANS_ENABLED = '1'; // these tests cover selling plans (paused in private test mode, see src/launch-mode.js)
 import assert from 'node:assert/strict';
 import express from 'express';
 import { onboardingRouter } from '../src/onboarding.js';

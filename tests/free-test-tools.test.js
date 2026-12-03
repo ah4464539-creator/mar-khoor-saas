@@ -1,5 +1,6 @@
 // FREE_TOOLS_FOR_TESTING: listed tools are switched on without payment; everything else still pays.
 import test from 'node:test';
+process.env.PLANS_ENABLED = '1'; // these tests cover selling plans (paused in private test mode, see src/launch-mode.js)
 import assert from 'node:assert/strict';
 import express from 'express';
 import { useSessionStore } from '../src/auth.js';

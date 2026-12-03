@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { searchNumbers, listRequirements, createAddress, uploadDocument, createRequirementGroup, getRequirementGroup } from './providers/telnyx.js';
 import { numberSalesEnabled, NUMBER_SALES_OFF_MESSAGE } from './number-sales.js';
 import { getUsdRates } from './fx-rates.js';
+import { numberSalesAllowedIn } from './launch-mode.js';
 
 export const LOCAL_UNAVAILABLE_MESSAGE = 'Local number not available - use Connect my own number (SIM gateway / PBX) instead';
 export const PREFERRED_TYPES = Object.freeze(['local', 'national']);
@@ -61,6 +62,7 @@ export function localNumberDeps(env = process.env) {
   const cap = (value, fallback) => { const n = Number(value); return Number.isFinite(n) && n > 0 ? n : fallback; };
   return {
     salesEnabled: numberSalesEnabled(env),
+    salesAllowedIn: country => numberSalesAllowedIn(country, env),
     telnyxKey: env.TELNYX_API_KEY,
     fetcher: fetch,
     loadRates: getUsdRates,
@@ -161,6 +163,9 @@ export async function quoteLocalNumber(pool, restaurantId, deps = localNumberDep
     return { status: 409, body: { error: 'You already confirmed a local number.', local_number: publicView(existing) } };
   const country = restaurant.country_code;
   if (!/^[A-Z]{2}$/.test(country || '')) return { status: 409, body: { error: LOCAL_UNAVAILABLE_MESSAGE } };
+  // While testing, new numbers are sold only in NUMBER_SALES_COUNTRIES (e.g. GR).
+  if (deps.salesAllowedIn && !deps.salesAllowedIn(country))
+    return markUnavailable(pool, restaurant, 'New numbers are not offered in ' + country + ' yet.').catch(() => ({ status: 503, body: { error: 'Database unavailable' } }));
   if (route && (route.provider !== 'telnyx' || route.mode === 'unavailable'))
     return markUnavailable(pool, restaurant, 'No local numbers are offered in ' + country + '.').catch(() => ({ status: 503, body: { error: 'Database unavailable' } }));
 

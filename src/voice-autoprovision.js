@@ -21,6 +21,7 @@ import { femaleVoice } from './vapi-voice.js';
 import { retryNumber } from './provisioning.js';
 import { planCatalog } from './subscriptions.js';
 import { confirmedLocalRequest, LOCAL_UNAVAILABLE_MESSAGE } from './local-numbers.js';
+import { isTestRestaurant, numberSalesAllowedIn } from './launch-mode.js';
 
 export function autoProvisionDeps(env = process.env) {
   const cap = (value, fallback) => {
@@ -113,7 +114,9 @@ export async function provisionSubscriptionNumber(pool, restaurantId, baseDeps =
   const sub = subs[0];
   // A paid AI Calling tool with a new number counts like a plan that includes one.
   const toolNumber = await hasToolNumber(pool, restaurantId);
-  if (!toolNumber) {
+  // Businesses in AI_CALLING_TEST_RESTAURANT_IDS may test without a paid plan (the owner still confirms the price).
+  const testBusiness = (deps.isTestRestaurant ?? isTestRestaurant)(restaurantId);
+  if (!toolNumber && !testBusiness) {
     if (!sub || sub.status !== 'active') return result('skipped', 'The subscription is not active (payment not confirmed).');
     if (!includesNumber(sub.plan_key) && !(await hasNumberAddon(pool, restaurantId))) return result('skipped', 'This plan does not include a dedicated AI number.');
   }
@@ -133,6 +136,9 @@ export async function provisionSubscriptionNumber(pool, restaurantId, baseDeps =
     return result('needs_review', 'A purchase for ' + row.phone_number + ' is in progress or its outcome is unknown. Check the Telnyx portal before doing anything else.');
   }
 
+  // NUMBER_SALES_COUNTRIES (e.g. GR while testing) limits where new numbers are sold.
+  if (!(deps.salesAllowedIn ?? numberSalesAllowedIn)(restaurant.country_code))
+    return result('unavailable', LOCAL_UNAVAILABLE_MESSAGE + '.');
   // A route that names another provider (or "unavailable") blocks automatic purchase; no route = Telnyx.
   const [routes] = await pool.execute('SELECT provider,mode FROM number_routes WHERE country_code=? LIMIT 1', [restaurant.country_code]);
   if (routes.length && (routes[0].provider !== 'telnyx' || routes[0].mode === 'unavailable'))

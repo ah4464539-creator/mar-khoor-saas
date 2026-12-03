@@ -1064,6 +1064,13 @@ function rememberedPlan() {
 }
 
 function renderPlans() {
+ // Private test mode: plans cannot be chosen; the owner goes straight on to WhatsApp / AI Caller.
+ if (setupData?.plansPaused) {
+  const note = document.createElement('p');
+  note.className = 'hint'; note.textContent = setupData.plansMessage || 'Plans are paused right now.';
+  planOptions.replaceChildren(note);
+  return;
+ }
  const cycle = setupForm.elements.billing_cycle.value;
  const chosen = setupForm.querySelector('input[name="plan"]:checked')?.value || (planIntent && rememberedPlan()?.plan) || setupData.subscription?.plan || rememberedPlan()?.plan || 'starter';
  planOptions.replaceChildren(...setupData.plans.map(plan => {
@@ -1235,7 +1242,7 @@ async function loadSetup(restaurant) {
  try {
   const [plans, integrations, usage] = await Promise.all([api(setupUrl('/subscription')), api(setupUrl('/integrations')), api(setupUrl('/usage'))]);
   if (selection !== setupSelection) return;
-  setupData = {plans:plans.plans, subscription:plans.subscription, integrations:integrations.integrations, exchange:plans.exchange};
+  setupData = {plans:plans.plans, subscription:plans.subscription, integrations:integrations.integrations, exchange:plans.exchange, plansPaused:Boolean(plans.plans_paused), plansMessage:plans.plans_message||''};
   const remembered = rememberedPlan();
   if (remembered && (planIntent || !setupData.subscription)) setupForm.elements.billing_cycle.value = remembered.cycle === 'yearly' ? 'yearly' : 'monthly';
   else if (setupData.subscription) setupForm.elements.billing_cycle.value = setupData.subscription.billing_cycle;
@@ -1283,7 +1290,10 @@ async function advanceSetup() {
  const controls = [...setupForm.querySelectorAll('button,input,select')];
  controls.forEach(control => { control.disabled = true; });
  try {
-  if (setupStep === 0) {
+  if (setupStep === 0 && setupData?.plansPaused) {
+   setupPlanChoice = null;
+   showSetupStep(1);
+  } else if (setupStep === 0) {
    const plan = setupForm.querySelector('input[name="plan"]:checked')?.value;
    if (!plan) { setupStatus.textContent = 'Choose a plan.'; return; }
    const cycle = setupForm.elements.billing_cycle.value;
@@ -1644,7 +1654,7 @@ function renderPlanIntegrations(data){
 async function loadBilling(){
  if(!restaurantId||!billingEl('billing'))return;const id=restaurantId;
  const [data,plans]=await Promise.all([api('/api/restaurants/'+id+'/billing'),api('/api/restaurants/'+id+'/subscription').catch(()=>({plans:[]}))]);
- if(id===restaurantId)showBilling(data,plans.plans);
+ if(id===restaurantId){showBilling(data,plans.plans);if(plans.plans_paused){const s=billingEl('billing-summary');if(s)s.textContent=plans.plans_message;}}
  return data;
 }
 // Opens Plans & billing with the plan chosen during setup already in the cart.

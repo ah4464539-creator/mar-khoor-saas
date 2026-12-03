@@ -371,3 +371,30 @@ test('setup box: confirmed local number shows the document review status', async
   const caller = (await finishSetup(db, 7, {})).body.integrations.find(i => i.kind === 'ai_caller');
   assert.match(caller.detail, /documents: pending review/);
 });
+
+// ---- private test mode: only listed countries, test businesses without a paid plan ----------------
+test('quote: countries outside NUMBER_SALES_COUNTRIES get the "use your own number" message without a search', async () => {
+  const db = fakeDb({ restaurant: { id: 9, name: 'Karahi', country_code: 'PK', currency: 'PKR' } });
+  const fake = telnyx({ numbers: { 'PK:local': [offer('+924212345678')] } });
+  const result = await quoteLocalNumber(db, 9, deps(fake, { salesAllowedIn: country => country === 'GR' }));
+  assert.equal(result.body.local_number.message, LOCAL_UNAVAILABLE_MESSAGE);
+  assert.equal(fake.calls.length, 0);
+});
+
+test('purchase: a listed test business buys its confirmed local number without a paid plan', async () => {
+  const db = fakeDb({ request: confirmedRequest(), subscription: null });
+  db.execute = (orig => async (sql, params) => /FROM restaurant_addons/.test(sql) ? [[]] : orig(sql, params))(db.execute);
+  const fake = telnyx({ numbers: { 'GR:local': [offer('+302101234567')] } });
+  assert.equal((await provisionSubscriptionNumber(db, 7, purchaseDeps(fake))).status, 'skipped', 'not a test business: needs a paid plan');
+  const result = await provisionSubscriptionNumber(db, 7, purchaseDeps(fake, { isTestRestaurant: id => id === 7 }));
+  assert.equal(result.status, 'pending_provider');
+  assert.equal(result.phone_number, '+302101234567');
+});
+
+test('purchase: never in a country outside NUMBER_SALES_COUNTRIES', async () => {
+  const db = fakeDb({ request: confirmedRequest() });
+  const fake = telnyx({ numbers: { 'GR:local': [offer('+302101234567')] } });
+  const result = await provisionSubscriptionNumber(db, 7, purchaseDeps(fake, { salesAllowedIn: country => country === 'CY' }));
+  assert.equal(result.status, 'unavailable');
+  assert.equal(fake.calls.length, 0);
+});
