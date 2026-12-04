@@ -104,3 +104,29 @@ test('invalid setup is rejected before touching the database; database errors ar
   assert.equal((await saveSetup(pool, 4, { website: { mode: 'builder' } })).status, 503);
   assert.equal((await finishSetup(pool, 4, {})).status, 503);
 });
+
+test('own number: a broken number table never fails the AI Caller step', async () => {
+  const pool = fakePool();
+  const execute = pool.execute.bind(pool);
+  pool.execute = async (sql, args) => {
+    if (/registration_voice_inventory|restaurant_numbers|restaurant_own_lines/.test(sql)) throw Object.assign(Error('no table'), { code: 'ER_NO_SUCH_TABLE' });
+    return execute(sql, args);
+  };
+  pool.query = async () => [[]];
+  await saveSetup(pool, 4, { ai_caller: { mode: 'import', value: '+306943636836' } });
+  const caller = (await finishSetup(pool, 4, {})).body.integrations.find(i => i.kind === 'ai_caller');
+  assert.equal(caller.status, 'pending');
+  assert.match(caller.detail, /Use your own number to connect \+306943636836/);
+});
+
+test('own number: line set up shows next step; first call marks it connected', async () => {
+  const deps = line => ({ ensureOwnLineTable: async () => {}, getOwnLine: async (_p, id) => (id === 4 ? line : null) });
+  const pool = fakePool();
+  await saveSetup(pool, 4, { ai_caller: { mode: 'import', value: '+306943636836' } });
+  let caller = (await finishSetup(pool, 4, deps({ phone_number: '+306943636836', status: 'waiting_call', first_call_at: null }))).body.integrations.find(i => i.kind === 'ai_caller');
+  assert.equal(caller.status, 'pending');
+  assert.match(caller.detail, /SIP settings/);
+  caller = (await finishSetup(pool, 4, deps({ phone_number: '+306943636836', status: 'connected', first_call_at: new Date() }))).body.integrations.find(i => i.kind === 'ai_caller');
+  assert.equal(caller.status, 'connected');
+  assert.match(caller.detail, /your own number \+306943636836/);
+});
