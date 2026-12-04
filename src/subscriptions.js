@@ -7,6 +7,7 @@
 // (e.g. {"PKR":{...}}) wins over conversion. Without a rate the price is shown in USD.
 // Usage limits are enforced in usage-limits.js: the AI pauses for a channel at limit + 10% grace
 // (USAGE_LIMIT_MODE=soft restores "never stop").
+import { freeTesting } from './launch-mode.js';
 import { convertUsdMinor } from './fx-rates.js';
 import { numberSalesEnabled } from './number-sales.js';
 
@@ -41,7 +42,7 @@ const validLimit = value => Number.isSafeInteger(value) && value >= 0 && value <
  * fx: { rates: {PKR: 280.1, ...}, asOf, source } from getUsdRates(), or null.
  * Prices are in the restaurant's currency when an explicit price or a rate exists, otherwise USD.
  */
-export function planCatalog(currency, { pricesJson = process.env.SUBSCRIPTION_PRICES_JSON, limitsJson = process.env.SUBSCRIPTION_LIMITS_JSON, fx = null, numberSales = numberSalesEnabled() } = {}) {
+export function planCatalog(currency, { pricesJson = process.env.SUBSCRIPTION_PRICES_JSON, limitsJson = process.env.SUBSCRIPTION_LIMITS_JSON, fx = null, numberSales = numberSalesEnabled(), free = freeTesting() } = {}) {
   const configured = parseJson(pricesJson) ?? {};
   const limitOverrides = parseJson(limitsJson) ?? {};
   const explicitLocal = currency !== BASE_CURRENCY ? configured[currency] : null;
@@ -64,6 +65,14 @@ export function planCatalog(currency, { pricesJson = process.env.SUBSCRIPTION_PR
       : shownCurrency === BASE_CURRENCY ? addonUsd
       : validAmount(explicitLocal?.number_addon?.monthly) ? explicitLocal.number_addon.monthly
       : convertUsdMinor(addonUsd, shownCurrency, fx);
+    // Free testing: no price is shown or charged (the real prices come back with PAYMENTS_ENABLED=1).
+    if (free) return {
+      key: plan.key, name: plan.name, features: [...FEATURES], limits,
+      currency: shownCurrency, price_minor: { monthly: 0, yearly: 0 },
+      base_currency: BASE_CURRENCY, base_price_minor: { monthly: 0, yearly: 0 }, free_testing: true,
+      dedicated_number: { available: false, included: false, addon_price_minor: null, addon_base_price_minor: null },
+      converted: false,
+    };
     return {
       key: plan.key, name: plan.name, features: [...FEATURES], limits,
       currency: shownCurrency, price_minor: price,
@@ -139,6 +148,14 @@ export async function chooseSubscription(pool, restaurantId, body, options = {})
     const plan = planCatalog(restaurants[0].currency, options).find(entry => entry.key === choice.value.plan);
     const currency = plan.currency; // the price is locked in the currency it was shown in
     const price = plan.price_minor[choice.value.cycle];
+    if (plan.free_testing) {
+      // Free testing: the plan is active at once, without payment.
+      await pool.execute(
+        "INSERT INTO restaurant_subscriptions(restaurant_id,plan_key,billing_cycle,status,limits,currency,price_minor) VALUES (?,?,?,'active',?,?,0) "
+        + "ON DUPLICATE KEY UPDATE plan_key=VALUES(plan_key),billing_cycle=VALUES(billing_cycle),limits=VALUES(limits),currency=VALUES(currency),price_minor=0,status='active'",
+        [restaurantId, plan.key, choice.value.cycle, JSON.stringify(plan.limits), currency]);
+      return { status: 200, body: { subscription: await getSubscription(pool, restaurantId), price_confirmed: true, free_testing: true } };
+    }
     await pool.execute(
       "INSERT INTO restaurant_subscriptions(restaurant_id,plan_key,billing_cycle,status,limits,currency,price_minor) VALUES (?,?,?,'pending_payment',?,?,?) "
       + "ON DUPLICATE KEY UPDATE plan_key=VALUES(plan_key),billing_cycle=VALUES(billing_cycle),limits=VALUES(limits),currency=VALUES(currency),price_minor=VALUES(price_minor),"

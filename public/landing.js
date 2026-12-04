@@ -99,6 +99,13 @@
       if (!response.ok) throw Error('Pricing unavailable');
       const { plans } = await response.json();
       if (signal.aborted) return;
+      // Free testing: no prices yet (PAYMENTS_ENABLED unset on the server).
+      if (plans.some(plan => plan.free_testing)) {
+        for (const cell of prices) cell.textContent = 'Free while testing';
+        for (const tag of document.querySelectorAll('.tool-link em')) tag.textContent = 'Free while testing';
+        status.textContent = 'Free while we test. No payment is taken.';
+        return;
+      }
       for (const cell of prices) {
         const plan = plans.find(entry => entry.key === cell.dataset.monthlyPrice);
         const amount = plan?.price_minor?.monthly;

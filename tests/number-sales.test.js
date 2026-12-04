@@ -1,6 +1,7 @@
 // New phone numbers are not sold while VOICE_AUTOPROVISION_ENABLED is not '1': every business uses
 // its own number for AI calling. Nothing may offer, charge for or buy a number in that state.
 import test from 'node:test';
+process.env.PAYMENTS_ENABLED = '1'; // these tests cover paid plans (free testing is the default, see src/launch-mode.js)
 import assert from 'node:assert/strict';
 import { numberSalesEnabled } from '../src/number-sales.js';
 import { planCatalog } from '../src/subscriptions.js';
