@@ -5,6 +5,7 @@
 import { normalizePhone } from './order-fulfillment.js';
 import { numberSalesEnabled, NUMBER_SALES_OFF_MESSAGE } from './number-sales.js';
 import { LOCAL_UNAVAILABLE_MESSAGE, ensureLocalNumbersTable } from './local-numbers.js';
+import { ensureOwnLineTable, getOwnLine } from './own-line.js';
 
 export const KINDS = Object.freeze(['whatsapp', 'ai_caller', 'website']);
 export const MODES = Object.freeze({
@@ -84,10 +85,35 @@ async function connectWhatsApp(pool, restaurantId, entry) {
 }
 
 async function activeVoiceNumber(pool, restaurantId) {
-  const [inventory] = await pool.execute('SELECT phone_number FROM registration_voice_inventory WHERE restaurant_id=? LIMIT 1', [restaurantId]);
-  if (inventory.length) return inventory[0].phone_number;
-  const [numbers] = await pool.execute("SELECT phone_number FROM restaurant_numbers WHERE restaurant_id=? AND status='active' LIMIT 1", [restaurantId]);
-  return numbers[0]?.phone_number ?? null;
+  // A missing or broken number table must not fail the whole AI Caller step: treat it as "no number yet".
+  try {
+    const [inventory] = await pool.execute('SELECT phone_number FROM registration_voice_inventory WHERE restaurant_id=? LIMIT 1', [restaurantId]);
+    if (inventory.length) return inventory[0].phone_number;
+    const [numbers] = await pool.execute("SELECT phone_number FROM restaurant_numbers WHERE restaurant_id=? AND status='active' LIMIT 1", [restaurantId]);
+    return numbers[0]?.phone_number ?? null;
+  } catch (error) {
+    console.error('[setup] AI number lookup failed for restaurant', restaurantId, error?.code || error?.message);
+    return null;
+  }
+}
+
+// "Connect my own number": the business's own SIM / landline / office line (src/own-line.js).
+async function ownLineStatus(pool, restaurantId, entry, deps) {
+  let line;
+  try {
+    await (deps.ensureOwnLineTable ?? ensureOwnLineTable)(pool);
+    line = await (deps.getOwnLine ?? getOwnLine)(pool, restaurantId);
+  } catch (error) {
+    console.error('[setup] own line lookup failed for restaurant', restaurantId, error?.code || error?.message);
+    line = null;
+  }
+  if (line && (line.status === 'connected' || line.first_call_at))
+    return { status: 'connected', detail: 'AI Caller is answering on your own number ' + line.phone_number + '.' };
+  const bought = await activeVoiceNumber(pool, restaurantId);
+  if (bought) return { status: 'connected', detail: 'AI Caller is answering on ' + bought + '.' };
+  if (line)
+    return { status: 'pending', detail: 'Your own line ' + line.phone_number + ' is ready. Put the SIP settings (AI receptionist → Use your own number) into your gateway or phone system, then call the number once to test.' };
+  return { status: 'pending', detail: 'Open AI receptionist → Use your own number to connect ' + entry.value + ' (spare SIM, landline or office phone system). No number to buy and no monthly number fee.' };
 }
 
 // The owner's local-number request (src/local-numbers.js) decides what the setup box says.
@@ -109,6 +135,7 @@ async function localRequest(pool, restaurantId) {
 }
 
 async function connectAiCaller(pool, restaurantId, entry, deps) {
+  if (entry.mode === 'import') return ownLineStatus(pool, restaurantId, entry, deps);
   let number = await activeVoiceNumber(pool, restaurantId);
   if (!number && entry.mode === 'forward' && deps.assignVoiceNumber) {
     const [restaurants] = await pool.execute('SELECT country_code FROM restaurants WHERE id=? LIMIT 1', [restaurantId]);
@@ -125,7 +152,6 @@ async function connectAiCaller(pool, restaurantId, entry, deps) {
     if (local) return local;
   }
   if (entry.mode === 'forward') return { status: 'pending', detail: 'Check and confirm the monthly price of a local number in your country (AI Caller → Local number). Nothing is bought before you confirm.' };
-  if (entry.mode === 'import') return { status: 'pending', detail: 'Open AI receptionist → Use your own number to connect ' + entry.value + ' (spare SIM, landline or office phone system).' };
   return { status: 'pending', detail: 'Confirm the monthly price of your new local number (AI Caller → Local number). It is bought only after you confirm and your plan payment is confirmed.' };
 }
 
@@ -154,7 +180,10 @@ export async function finishSetup(pool, restaurantId, deps = {}) {
     if (item.status === 'not_started' || item.status === 'skipped' || !item.mode) continue;
     let result;
     try { result = await CONNECTORS[item.kind](pool, restaurantId, item, deps); }
-    catch { result = { status: 'failed', detail: 'Could not connect right now. Press Finish again in a few minutes.' }; }
+    catch (error) {
+      console.error('[setup] connecting', item.kind, 'failed for restaurant', restaurantId, error?.code || error?.message);
+      result = { status: 'failed', detail: 'Could not connect right now. Press Finish again in a few minutes.' };
+    }
     try {
       await pool.execute('UPDATE restaurant_integrations SET status=?,detail=? WHERE restaurant_id=? AND kind=?', [result.status, result.detail.slice(0, 500), restaurantId, item.kind]);
     } catch { /* reported below from the fresh read */ }
