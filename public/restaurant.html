@@ -590,8 +590,8 @@
 <h3>AI Caller number</h3>
 <div class="field"><label for="setup-call">Number customers call today</label><input class="input" id="setup-call" data-phone name="ai_caller_value" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" placeholder="+92 42 1234567"></div>
 <div class="field"><label for="setup-call-mode">How to connect</label><select class="input" id="setup-call-mode" name="ai_caller_mode">
-<option value="forward">Forward my calls (easiest)</option>
-<option value="import">Connect my own number</option>
+<option value="import" selected>Connect my own number (recommended, no number fee)</option>
+<option value="forward">Forward my calls to a new AI number (monthly number fee)</option>
 </select></div>
 <p class="hint" id="setup-call-hint" hidden></p>
 <div id="setup-local-number" translate="yes"></div>
@@ -683,7 +683,7 @@
 <script src="/owner-app.js?v=20261122-2"></script>
 <script src="/bookings.js?v=20261122-12"></script>
 <script src="/call-history.js?v=20261126-1"></script>
-<script type="module" src="/restaurant.js?v=20261203-t1"></script>
+<script type="module" src="/restaurant.js?v=20261204-o1"></script>
 <script>document.getElementById("login-show-password")?.addEventListener("change",function(){document.getElementById("password").type=this.checked?"text":"password"});</script>
 <script src="/side-motion.js?v=20261128-1" defer></script>
 <script src="/motion.js?v=20261129-theme" defer></script>
