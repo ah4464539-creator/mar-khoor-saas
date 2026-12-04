@@ -1126,14 +1126,17 @@ function renderUsage(data) {
  usageMeter.hidden = false;
 }
 
-const CALL_MODE_TEXT = { forward:'Forward my calls (easiest)', import:'Connect my own number', new:'Get a new local number' };
+// "Connect my own number" is the default everywhere: the business keeps its own SIM, landline or office
+// line on the AI Caller, with no number to buy and no monthly number fee. A new AI number is the fallback.
+const CALL_MODE_TEXT = { import:'Connect my own number (recommended, no number fee)', forward:'Forward my calls to a new AI number (monthly number fee)', new:'Get a new local number (monthly number fee)' };
+const OWN_NUMBER_HINT = 'Recommended: keep your own number. Put a spare SIM (GSM gateway), a landline (phone adapter) or your office phone system on the AI Caller. No number to buy, no monthly number fee and no documents. Your personal mobile can forward calls to that line at local rates.';
+const OWN_NUMBER_HINT_PK = 'Recommended in Pakistan: put a spare SIM, a PTCL line or your office number on the AI Caller ("Connect my own number"). The call minutes are included, there is no number fee and no documents are needed. A new Pakistani number from us adds a monthly fee, needs CNIC and address documents, and approval can take days.';
 function adaptCallOptions() {
  const select = setupForm.elements.ai_caller_mode, hint = document.querySelector('#setup-call-hint');
  if (!select || !hint) return;
- const pk = setupCountry === 'PK';
- for (const option of select.options) option.textContent = CALL_MODE_TEXT[option.value] + (pk && option.value === 'import' ? ' (recommended, cheaper)' : pk && option.value === 'new' ? ' (costs more in Pakistan)' : '');
- hint.hidden = !pk;
- hint.textContent = 'Recommended in Pakistan: put a spare SIM, a PTCL line or your office number on the AI Caller ("Connect my own number"). The call minutes are included, there is no number fee and no documents are needed. A new Pakistani number from us adds a monthly fee, needs CNIC and address documents, and approval can take days.';
+ for (const option of select.options) option.textContent = CALL_MODE_TEXT[option.value];
+ hint.hidden = false;
+ hint.textContent = setupCountry === 'PK' ? OWN_NUMBER_HINT_PK : OWN_NUMBER_HINT;
 }
 // "Forward my calls" (and a new number): the AI number is always local to the business's country.
 // The panel shows its monthly price in the owner's currency and the documents the phone company needs.
@@ -1150,7 +1153,7 @@ function showLocalNumber() {
 function fillConnectStep() {
  adaptCallOptions();
  const callMode = setupForm.elements.ai_caller_mode;
- if (setupCountry === 'PK' && callMode && !setupData.integrations.some(item => item.kind === 'ai_caller' && item.mode)) callMode.value = 'import';
+ if (callMode && !setupData.integrations.some(item => item.kind === 'ai_caller' && item.mode)) callMode.value = 'import';
  for (const item of setupData.integrations) {
   const value = setupForm.elements[item.kind + '_value'];
   const mode = setupForm.elements[item.kind + '_mode'];
