@@ -465,16 +465,19 @@ async function loadDomains(){
  const {requests,enabled}=await platformApi('/api/platform/domain-requests');
  const list=document.querySelector('#domain-request-list');
  if(!requests.length){list.textContent=enabled?'No domain requests.':'Buying domains needs HOSTINGER_API_TOKEN on the server.';return;}
+ const money=(cents,cur)=>new Intl.NumberFormat(undefined,{style:'currency',currency:cur||'USD'}).format(cents/100);
  list.replaceChildren(...requests.map(request=>{
   const row=document.createElement('p');
-  const price=request.price_cents==null?'':' · '+new Intl.NumberFormat(undefined,{style:'currency',currency:request.currency||'USD'}).format(request.price_cents/100)+' first year';
-  row.textContent=request.domain+' · '+request.name+' (#'+request.restaurant_id+')'+price+' · '+request.status+(request.error?' · '+request.error:'');
+  const price=request.price_cents==null?'':' · customer pays '+money(request.price_cents,request.currency)+' first year'+(request.cost_cents!=null?' · Hostinger cost '+money(request.cost_cents,request.currency)+' · profit '+money(request.profit_cents,request.currency):'');
+  row.textContent=request.domain+' · '+request.name+' (#'+request.restaurant_id+')'+price+' · '+request.status+(request.paid?' · PAID':'')+(request.error?' · '+request.error:'');
   if(['requested','failed'].includes(request.status)){
-   const buy=document.createElement('button');buy.type='button';buy.textContent='Buy now';
-   buy.addEventListener('click',async()=>{if(!confirm('Buy '+request.domain+price+' from your Hostinger account? This spends real money.'))return;buy.disabled=true;try{await platformApi('/api/platform/domain-requests/'+request.id+'/purchase',{method:'POST'});await loadDomains();}catch(error){row.append(' · '+error.message);buy.disabled=false;}});
+   const paid=document.createElement('button');paid.type='button';paid.textContent=request.paid?'Mark unpaid':'Mark paid';
+   paid.addEventListener('click',async()=>{paid.disabled=true;try{await platformApi('/api/platform/domain-requests/'+request.id+'/paid',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({paid:!request.paid})});await loadDomains();}catch(error){row.append(' · '+error.message);paid.disabled=false;}});
+   const buy=document.createElement('button');buy.type='button';buy.textContent='Buy now';buy.disabled=!request.paid;buy.title=request.paid?'':'Mark it paid first';
+   buy.addEventListener('click',async()=>{if(!confirm('Buy '+request.domain+(request.cost_cents!=null?' for '+money(request.cost_cents,request.currency):'')+' from your Hostinger account? This spends real money.'))return;buy.disabled=true;try{await platformApi('/api/platform/domain-requests/'+request.id+'/purchase',{method:'POST'});await loadDomains();}catch(error){row.append(' · '+error.message);buy.disabled=false;}});
    const reject=document.createElement('button');reject.type='button';reject.textContent='Reject';
    reject.addEventListener('click',async()=>{reject.disabled=true;try{await platformApi('/api/platform/domain-requests/'+request.id+'/reject',{method:'PUT'});await loadDomains();}catch(error){row.append(' · '+error.message);reject.disabled=false;}});
-   row.append(buy,reject);
+   row.append(paid,buy,reject);
   }
   return row;
  }));

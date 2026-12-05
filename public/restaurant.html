@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="/summit.css?v=20261128-daylight">
-<link rel="stylesheet" href="/owner.css?v=20261128-daylight">
+<link rel="stylesheet" href="/owner.css?v=20261205-sites">
 <script src="/session-guard.js?v=20261122-1"></script>
 <script src="/i18n.js?v=20261122-n1" data-position="right" defer></script>
 <link rel="stylesheet" href="/side-motion.css?v=20261128-1">
@@ -423,6 +423,7 @@
 <section class="owner-view owner-message-view" id="website" data-title="AI Website" hidden>
  <h2 tabindex="-1" class="visually-hidden">AI Website Builder</h2>
  <div class="notice notice-info"><svg aria-hidden="true" width="18" height="18"><use href="#i-eye"/></svg><span>Choose a template, add photos and let AI draft the words. Your live page stays unchanged until you save.</span></div>
+ <div class="site-quick card card-pad"><div><h2>Website in one click</h2><p class="small muted">Uses the selected template, writes the words with AI if they are empty, adds the right sections for your business and publishes it. Adding your own domain is optional.</p></div><button type="button" class="btn btn-primary" id="site-quick-setup"><svg aria-hidden="true" width="18" height="18"><use href="#i-sparkle"/></svg>Make my website live</button></div>
  <div class="site-live-bar"><p id="site-link" class="site-link small"></p><a class="btn btn-primary live-site-btn" id="site-live-open" href="#" target="_blank" rel="noopener" hidden><svg aria-hidden="true" width="18" height="18"><use href="#i-globe"/></svg>Open live website</a></div>
  <section class="card card-pad site-analytics" aria-labelledby="site-analytics-title">
   <div class="card-head"><div><h2 id="site-analytics-title">Website visitors</h2><p class="small muted">Last 30 days · counted without cookies, bots excluded</p></div></div>
@@ -442,7 +443,7 @@
    <div class="photo-field" data-site-image="logo"><span class="photo-label">Logo</span><div class="photo-row"><img class="photo-preview photo-square" alt="" hidden><span class="photo-preview photo-square photo-empty" aria-hidden="true">No logo</span><div class="photo-actions"><label class="photo-button">Upload logo<input type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden"></label><button type="button" class="photo-remove" hidden>Remove</button></div></div></div>
    <div class="photo-field" data-site-image="cover"><span class="photo-label">Cover photo</span><div class="photo-row"><img class="photo-preview photo-wide" alt="" hidden><span class="photo-preview photo-wide photo-empty" aria-hidden="true">No cover</span><div class="photo-actions"><label class="photo-button">Upload cover<input type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden"></label><button type="button" class="photo-remove" hidden>Remove</button></div></div></div>
    <div class="photo-field site-gallery-field"><span class="photo-label">Gallery <small>(up to 8 photos)</small></span><ul id="site-gallery" class="site-gallery-list"></ul><label class="photo-button" id="site-gallery-add">Add photos<input id="site-gallery-file" type="file" accept="image/jpeg,image/png,image/webp" multiple class="visually-hidden"></label></div>
-  </div><p id="site-image-status" class="hint" role="status">Photos appear on your website after you Save (and Publish).</p></fieldset></section>
+  </div><label class="check"><input id="site-sample-art" type="checkbox" checked> Show the template's sample picture until I upload a cover photo</label><p id="site-image-status" class="hint" role="status">Photos appear on your website after you Save (and Publish).</p></fieldset></section>
   <section class="card card-pad site-words"><div class="card-head"><h2>3. Words</h2></div>
    <div class="field site-description"><label for="site-description">Describe your restaurant</label><div class="describe-row"><textarea class="input" id="site-description" rows="3" maxlength="500" placeholder="e.g. Family-run burger place in Lahore, known for crispy zinger burgers"></textarea><button type="button" id="site-generate" class="btn btn-dark"><svg aria-hidden="true" width="18" height="18"><use href="#i-sparkle"/></svg>Write with AI</button></div></div>
    <div class="field site-language"><label for="site-language">Website language</label><select class="input" id="site-language"><option value="en">English</option><option value="ur">اردو (Urdu)</option><option value="roman">Roman Urdu</option><option value="ar">العربية (Arabic)</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="tr">Türkçe</option><option value="hi">हिन्दी (Hindi)</option></select><span class="hint">Buttons and headings switch to this language. Press “Write with AI” to write your text in it too.</span></div>
@@ -461,6 +462,9 @@
    <div class="field"><label for="site-whatsapp">WhatsApp number for the "Order on WhatsApp" section</label><input class="input" id="site-whatsapp" data-phone maxlength="25" placeholder="+92 300 1234567"></div>
    <fieldset class="site-list-editor" id="site-offers-editor"><legend>Offers &amp; deals</legend><div data-rows></div><button type="button" class="btn btn-sm btn-ghost" data-add>+ Add offer</button></fieldset>
    <fieldset class="site-list-editor" id="site-reviews-editor"><legend>Customer reviews</legend><p class="small muted">Only real reviews from your customers, with their permission.</p><div data-rows></div><button type="button" class="btn btn-sm btn-ghost" data-add>+ Add review</button></fieldset>
+   <fieldset class="site-list-editor" id="site-team-editor"><legend>Team, doctors or staff</legend><div data-rows></div><button type="button" class="btn btn-sm btn-ghost" data-add>+ Add person</button></fieldset>
+   <fieldset class="site-list-editor" id="site-amenities-editor"><legend>Facilities</legend><p class="small muted">e.g. Free Wi-Fi, Parking, Air-conditioned, Family hall.</p><div data-rows></div><button type="button" class="btn btn-sm btn-ghost" data-add>+ Add facility</button></fieldset>
+   <fieldset class="site-list-editor" id="site-faq-editor"><legend>Questions &amp; answers</legend><p class="small muted">Common questions customers ask. These also help your page show up on Google.</p><div data-rows></div><button type="button" class="btn btn-sm btn-ghost" data-add>+ Add question</button></fieldset>
   </section>
   <section class="card card-pad site-domain" aria-labelledby="site-domain-title">
    <div class="card-head"><div><h2 id="site-domain-title">4. Your own domain <span class="muted small">(optional)</span></h2><p class="small muted">Use your own address, like myrestaurant.pk, instead of mar-khoor.com/r/…</p></div><span id="domain-status" class="tag" hidden></span></div>
@@ -637,7 +641,7 @@
 <dialog id="template-dialog" class="template-dialog" aria-labelledby="template-dialog-title">
  <div class="card-head"><div><h2 id="template-dialog-title">Template</h2><p class="small muted" id="template-dialog-blurb"></p></div><div class="preview-devices" role="group" aria-label="Preview size"><button type="button" class="btn btn-sm btn-ghost" data-tdevice="desktop" aria-pressed="true">Desktop</button><button type="button" class="btn btn-sm btn-ghost" data-tdevice="mobile" aria-pressed="false">Mobile</button></div></div>
  <div class="preview-stage" id="template-stage"><iframe id="template-frame" title="Template preview" sandbox=""></iframe></div>
- <div class="form-actions"><button type="button" class="btn btn-primary" id="template-use">Use this template</button><button type="button" class="btn btn-ghost" id="template-close">Close</button></div>
+ <div class="form-actions"><button type="button" class="btn btn-primary" id="template-quick">Use and publish now</button><button type="button" class="btn btn-ghost" id="template-use">Use this template</button><button type="button" class="btn btn-ghost" id="template-close">Close</button></div>
 </dialog>
 <dialog id="bk-dialog" class="bk-dialog" aria-labelledby="bk-dialog-title">
  <form method="dialog" id="bk-form" class="bk-form">
@@ -683,7 +687,7 @@
 <script src="/owner-app.js?v=20261122-2"></script>
 <script src="/bookings.js?v=20261122-12"></script>
 <script src="/call-history.js?v=20261126-1"></script>
-<script type="module" src="/restaurant.js?v=20261205-p1"></script>
+<script type="module" src="/restaurant.js?v=20261205-sites"></script>
 <script>document.getElementById("login-show-password")?.addEventListener("change",function(){document.getElementById("password").type=this.checked?"text":"password"});</script>
 <script src="/side-motion.js?v=20261128-1" defer></script>
 <script src="/motion.js?v=20261129-theme" defer></script>

@@ -4,7 +4,7 @@ import { createVoiceCalls, minutesLeft, maxMinutes, callIdFrom } from './voice-l
 import { URDU_SPEECH_RULES } from './speech-rules.js';
 import express from 'express';
 import { requireAuth } from './auth.js';
-import { generateSiteConfig, renderSitePage, siteManifest, SITE_CSP, SITE_TEMPLATES, TEMPLATE_INFO, assistantCss, templatesFor } from './site-builder.js';
+import { generateSiteConfig, renderSitePage, siteManifest, SITE_CSP, SITE_TEMPLATES, TEMPLATE_INFO, assistantCss, templatesFor, defaultTemplateFor, categoryTagline, sanitizeSiteConfig } from './site-builder.js';
 import { loadRestaurant, loadSite, saveSite, canPublish, setPublished, loadPublicSite, loadAssistantSite } from './site-store.js';
 import { audit, rateLimit } from './security.js';
 import { restaurantAssistantInstructions } from './restaurant-assistant-policy.js';
@@ -42,6 +42,13 @@ async function restaurantAiRequest(send) {
 
 const BOOK_LABEL = { restaurant: 'Reserve a table', clinic: 'Book an appointment', salon: 'Book an appointment', hotel: 'Book a room' };
 const BOOK_TITLE = { restaurant: 'Reservations', clinic: 'Our services', salon: 'Our services', hotel: 'Rooms' };
+// Sections a brand-new website starts with, by business type (owners can change them).
+const STARTER_SECTIONS = {
+  restaurant: ['menu', 'offers', 'about', 'hours', 'whatsapp', 'map', 'contact'],
+  clinic: ['about', 'team', 'hours', 'faq', 'map', 'contact', 'whatsapp'],
+  salon: ['about', 'offers', 'team', 'hours', 'map', 'contact', 'whatsapp'],
+  hotel: ['about', 'amenities', 'reviews', 'faq', 'map', 'contact', 'whatsapp'],
+};
 /** Booking info for the public website (null for restaurants without online booking). Never throws. */
 async function siteBooking(pool, restaurant) {
   try {
@@ -54,6 +61,7 @@ async function siteBooking(pool, restaurant) {
   } catch { return null; }
 }
 export function sitesRouter(pool, { assistantFetch = fetch, voiceFetch = fetch } = {}) {
+ const categoryOf = async id => { try { return (await getProfile(pool, id))?.category || 'restaurant'; } catch { return 'restaurant'; } };
  const voiceCalls = createVoiceCalls({ pool, fetcher: voiceFetch });
  const router = express.Router();
  const restaurantAdmin = async (req, res, next) => {
@@ -415,7 +423,8 @@ export function sitesRouter(pool, { assistantFetch = fetch, voiceFetch = fetch }
       assistantControls(req.params.slug, site.config.assistantRecording === true, category) +
       '</div></div></details><script src="/restaurant-assistant-panel.js?v=20261128-m1" defer></script>' + (voiceEnabled() ? voiceScript : '')
     : '';
-   res.type('html').send(renderSitePage(site, { assistant, links: await siteLinks(pool, site.restaurant), booking }));
+   const siteUrl = req.protocol + '://' + req.get('host') + req.originalUrl.split('?')[0];
+   res.type('html').send(renderSitePage(site, { assistant, links: await siteLinks(pool, site.restaurant), booking, siteUrl }));
    trackSiteEvent(pool, site.restaurant.id, 'page_views', req);
   } catch { res.status(503).type('html').send(notFound); }
  });
@@ -516,7 +525,12 @@ export function sitesRouter(pool, { assistantFetch = fetch, voiceFetch = fetch }
  });
 
  router.get('/api/restaurants/:restaurantId/site', requireAuth, restaurantAdmin, async (req, res) => {
-  try { res.json({ slug: req.restaurant.slug, ...(await loadSite(pool, req.restaurant)) }); }
+  try {
+   const site = await loadSite(pool, req.restaurant);
+   // A business that never saved a website starts on its own category's best template (one click to publish).
+   if (!site.saved) { const category = await categoryOf(req.restaurant.id); site.config = { ...site.config, template: defaultTemplateFor(category), tagline: categoryTagline(req.restaurant.name, category), sections: STARTER_SECTIONS[category] || site.config.sections }; }
+   res.json({ slug: req.restaurant.slug, ...site });
+  }
   catch { res.status(503).json({ error: 'Website unavailable' }); }
  });
  // Preview does not write settings or publish a website. It is scoped to the signed-in tenant.
@@ -526,9 +540,12 @@ export function sitesRouter(pool, { assistantFetch = fetch, voiceFetch = fetch }
   catch { res.status(503).json({ error: 'Website analytics unavailable' }); }
  });
  router.get('/api/restaurants/:restaurantId/site/templates', requireAuth, restaurantAdmin, async (req, res) => {
-  let category = 'restaurant';
-  try { category = (await getProfile(pool, req.restaurant?.id || Number(req.params.restaurantId)))?.category || 'restaurant'; } catch {}
-  res.json({ category, templates: templatesFor(category).map(id => ({ id, label: SITE_TEMPLATES[id], ...(TEMPLATE_INFO[id] || {}), recommended: (TEMPLATE_INFO[id]?.types || ['restaurant']).includes(category) })) });
+  const category = await categoryOf(req.restaurant?.id || Number(req.params.restaurantId));
+  let current = '';
+  try { current = (await loadSite(pool, req.restaurant)).config.template; } catch {}
+  // Only this business type's templates, plus the one already chosen if it is from another type.
+  const ids = [...new Set([...templatesFor(category), ...(current && SITE_TEMPLATES[current] ? [current] : [])])];
+  res.json({ category, templates: ids.map(id => ({ id, label: SITE_TEMPLATES[id], ...(TEMPLATE_INFO[id] || {}), recommended: (TEMPLATE_INFO[id]?.types || ['restaurant']).includes(category) })) });
  });
  router.post('/api/restaurants/:restaurantId/site/preview', requireAuth, restaurantAdmin, async (req, res) => {
   if (!req.body?.config || typeof req.body.config !== 'object' || Array.isArray(req.body.config))
@@ -537,7 +554,7 @@ export function sitesRouter(pool, { assistantFetch = fetch, voiceFetch = fetch }
    const [items] = await pool.execute('SELECT id,name,description,price_minor,category,image_url FROM menu_items WHERE restaurant_id=? AND active=1 ORDER BY id LIMIT 100', [req.restaurant.id]);
    res.set('Content-Security-Policy', SITE_CSP);
    res.set('Cache-Control', 'no-store, private');
-   res.type('html').send(renderSitePage({ restaurant:req.restaurant, config:req.body.config, items }, { booking: await siteBooking(pool, req.restaurant) }));
+   res.type('html').send(renderSitePage({ restaurant:req.restaurant, config:req.body.config, items }, { booking: await siteBooking(pool, req.restaurant), samples: req.body.samples === true }));
   } catch { res.status(503).json({ error: 'Website preview unavailable' }); }
  });
  router.post('/api/restaurants/:restaurantId/site/generate', requireAuth, restaurantAdmin, async (req, res) => {
@@ -558,6 +575,31 @@ export function sitesRouter(pool, { assistantFetch = fetch, voiceFetch = fetch }
   try {
    const saved = await saveSite(pool, req.restaurant, { config: req.body.config, description: req.body.description });
    res.json(saved);
+  } catch { res.status(503).json({ error: 'Website unavailable' }); }
+ });
+ // One click: choose a template (or keep the current one), write the words with AI if none yet,
+ // turn on the sections that suit the business, save, and publish when the plan allows it.
+ router.post('/api/restaurants/:restaurantId/site/quick-setup', requireAuth, rateLimit({ windowMs: 60000, max: 6, name: 'site-quick-setup' }), restaurantAdmin, async (req, res) => {
+  try {
+   const category = await categoryOf(req.restaurant.id);
+   const current = await loadSite(pool, req.restaurant);
+   const template = SITE_TEMPLATES[req.body?.template] ? req.body.template : current.saved ? current.config.template : defaultTemplateFor(category);
+   let config = { ...current.config, template };
+   if (!current.saved) config = { ...config, tagline: categoryTagline(req.restaurant.name, category), sections: STARTER_SECTIONS[category] || config.sections };
+   let source = 'kept';
+   if (!config.about) {
+    const [menuItems] = await pool.execute('SELECT name FROM menu_items WHERE restaurant_id=? AND active=1 ORDER BY id LIMIT 30', [req.restaurant.id]);
+    const label = BUSINESS_TYPES[category]?.label.toLowerCase() || 'restaurant';
+    const generated = await generateSiteConfig({ restaurant: { ...req.restaurant, business_label: label }, menuItems, description: current.description, current: config });
+    config = { ...generated.config, sections: config.sections };
+    source = generated.source;
+   }
+   const saved = await saveSite(pool, req.restaurant, { config: sanitizeSiteConfig(config, req.restaurant), description: current.description });
+   const allowed = await canPublish(pool, req.restaurant.id, { superAdmin: req.user.platformRole === 'super_admin' });
+   if (allowed) await setPublished(pool, req.restaurant, true);
+   await audit(pool, { actorUserId: req.user.id, restaurantId: req.restaurant.id, action: 'site.quick_setup' });
+   res.set('Cache-Control', 'no-store, private');
+   res.json({ config: saved.config, source, published: allowed || current.published, url: '/r/' + req.restaurant.slug, ...(allowed ? {} : { code: 'plan_required', error: 'Your website is ready and saved. Buy a plan (or the AI Website Builder tool) to put it live.' }) });
   } catch { res.status(503).json({ error: 'Website unavailable' }); }
  });
  router.post('/api/restaurants/:restaurantId/site/publish', requireAuth, restaurantAdmin, async (req, res) => {

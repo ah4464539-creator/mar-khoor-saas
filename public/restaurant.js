@@ -773,7 +773,7 @@ async function loadSiteAnalytics(){
  document.querySelector('#sa-chart').replaceChildren(...data.days.map(day=>{const bar=document.createElement('span');bar.style.height=Math.max(3,Math.round(day.page_views/max*100))+'%';bar.title=day.day+': '+day.page_views+' views';return bar;}));
 }
 async function loadSite({force=false}={}){if(!restaurantId||(siteDirty&&!force))return;const id=restaurantId;const data=await api('/api/restaurants/'+id+'/site');if(id===restaurantId){showSite(data);if(location.hash==='#website')buildTemplateGallery();}}
-const siteConfig=()=>({template:siteForm.querySelector('input[name="site-template"]:checked')?.value||'classic',headline:siteField('headline').value,tagline:siteField('tagline').value,about:siteField('about').value,hours:siteField('hours').value,phone:siteField('phone').value,address:siteField('address').value,theme:siteField('theme').value,assistantRecording:siteField('assistant-recording').checked,sections:siteSections,language:siteField('language').value,...siteExtrasConfig(),...(siteImages.logo?{logo:siteImages.logo}:{}),...(siteImages.cover?{cover:siteImages.cover}:{}),...(siteImages.gallery.length?{gallery:siteImages.gallery}:{})});
+const siteConfig=()=>({template:siteForm.querySelector('input[name="site-template"]:checked')?.value||'classic',headline:siteField('headline').value,tagline:siteField('tagline').value,about:siteField('about').value,hours:siteField('hours').value,phone:siteField('phone').value,address:siteField('address').value,theme:siteField('theme').value,assistantRecording:siteField('assistant-recording').checked,sections:siteSections,language:siteField('language').value,...siteExtrasConfig(),...(document.querySelector('#site-sample-art')?.checked===false?{sampleArt:false}:{}),...(siteImages.logo?{logo:siteImages.logo}:{}),...(siteImages.cover?{cover:siteImages.cover}:{}),...(siteImages.gallery.length?{gallery:siteImages.gallery}:{})});
 const siteJson={'Content-Type':'application/json'};
 document.querySelector('#site-generate').addEventListener('click',async e=>{
  if(!restaurantId){siteStatus.textContent='Select your restaurant first.';return}
@@ -811,21 +811,26 @@ const sitePreviewWrap=document.querySelector('#site-preview-wrap');
 const sitePreviewFrame=document.querySelector('#site-preview-frame');
 
 // ---- Website builder: sections, offers/reviews, template gallery, live preview, live-site buttons ----
-const SECTION_LABELS={about:'About us',menu:'Menu',hours:'Opening hours',contact:'Contact',offers:'Offers & deals',reviews:'Customer reviews',whatsapp:'Order on WhatsApp',map:'Map & directions'};
-let siteExtras={banner:'',whatsapp:'',offers:[],reviews:[]};
+const SECTION_LABELS={about:'About us',menu:'Menu',hours:'Opening hours',contact:'Contact',offers:'Offers & deals',reviews:'Customer reviews',whatsapp:'Order on WhatsApp',map:'Map & directions',faq:'Questions & answers',team:'Team / doctors / staff',amenities:'Facilities'};
+const LIST_KINDS=['offers','reviews','faq','team','amenities'];const LIST_MAX={offers:6,reviews:6,faq:8,team:8,amenities:12};
+let siteExtras={banner:'',whatsapp:'',offers:[],reviews:[],faq:[],team:[],amenities:[]};
 function siteExtrasConfig(){
  const out={};
  if(siteExtras.banner.trim())out.banner=siteExtras.banner;
  if(siteExtras.whatsapp.trim())out.whatsapp=siteExtras.whatsapp;
  const offers=siteExtras.offers.filter(o=>o.title.trim());if(offers.length)out.offers=offers;
  const reviews=siteExtras.reviews.filter(r=>r.text.trim());if(reviews.length)out.reviews=reviews;
+ const faq=siteExtras.faq.filter(f=>f.q.trim()&&f.a.trim());if(faq.length)out.faq=faq;
+ const team=siteExtras.team.filter(m=>m.name.trim());if(team.length)out.team=team;
+ const amenities=siteExtras.amenities.map(a=>a.text.trim()).filter(Boolean);if(amenities.length)out.amenities=amenities;
  return out;
 }
 function showSiteExtras(config){
- siteExtras={banner:config.banner||'',whatsapp:config.whatsapp||'',offers:(config.offers||[]).map(o=>({title:o.title||'',text:o.text||'',price:o.price||''})),reviews:(config.reviews||[]).map(r=>({name:r.name||'',text:r.text||''}))};
+ siteExtras={banner:config.banner||'',whatsapp:config.whatsapp||'',offers:(config.offers||[]).map(o=>({title:o.title||'',text:o.text||'',price:o.price||''})),reviews:(config.reviews||[]).map(r=>({name:r.name||'',text:r.text||''})),faq:(config.faq||[]).map(f=>({q:f.q||'',a:f.a||''})),team:(config.team||[]).map(m=>({name:m.name||'',role:m.role||'',text:m.text||''})),amenities:(config.amenities||[]).map(a=>({text:String(a)}))};
  document.querySelector('#site-banner').value=siteExtras.banner;
  document.querySelector('#site-whatsapp').value=siteExtras.whatsapp;window.mkPhone?.sync();
- renderSectionList();renderListEditor('offers');renderListEditor('reviews');
+ renderSectionList();LIST_KINDS.forEach(renderListEditor);
+ const art=document.querySelector('#site-sample-art');if(art)art.checked=config.sampleArt!==false;
 }
 document.querySelector('#site-banner').addEventListener('input',e=>{siteExtras.banner=e.target.value;});
 document.querySelector('#site-whatsapp').addEventListener('input',e=>{siteExtras.whatsapp=e.target.value;});
@@ -850,13 +855,14 @@ function renderSectionList(){
   li.append(label,moves);list.append(li);
  });
 }
-const LIST_FIELDS={offers:[['title','Offer name',60],['text','Details',160],['price','Price',30]],reviews:[['name','Customer name',40],['text','What they said',300]]};
+const LIST_FIELDS={offers:[['title','Offer name',60],['text','Details',160],['price','Price',30]],reviews:[['name','Customer name',40],['text','What they said',300]],faq:[['q','Question',140],['a','Answer',500]],team:[['name','Name',60],['role','Role, e.g. Dentist, Senior stylist',80],['text','Short note',200]],amenities:[['text','e.g. Free Wi-Fi, Parking',40]]};
+const LONG_FIELD={reviews:'text',faq:'a'};
 function renderListEditor(kind){
  const box=document.querySelector('#site-'+kind+'-editor [data-rows]');box.replaceChildren();
  siteExtras[kind].forEach((item,index)=>{
   const row=document.createElement('div');row.className='site-list-row';
   for(const [field,label,max] of LIST_FIELDS[kind]){
-   const input=document.createElement(field==='text'&&kind==='reviews'?'textarea':'input');input.className='input';input.maxLength=max;input.placeholder=label;input.setAttribute('aria-label',label);input.value=item[field];
+   const input=document.createElement(LONG_FIELD[kind]===field?'textarea':'input');input.className='input';input.maxLength=max;input.placeholder=label;input.setAttribute('aria-label',label);input.value=item[field];
    if(input.tagName==='TEXTAREA')input.rows=2;
    input.addEventListener('input',()=>{item[field]=input.value;});
    row.append(input);
@@ -866,17 +872,17 @@ function renderListEditor(kind){
   row.append(del);box.append(row);
  });
 }
-for(const kind of ['offers','reviews'])document.querySelector('#site-'+kind+'-editor [data-add]').addEventListener('click',()=>{
- if(siteExtras[kind].length>=6)return;
- siteExtras[kind].push(kind==='offers'?{title:'',text:'',price:''}:{name:'',text:''});
+for(const kind of LIST_KINDS)document.querySelector('#site-'+kind+'-editor [data-add]')?.addEventListener('click',()=>{
+ if(siteExtras[kind].length>=LIST_MAX[kind])return;
+ siteExtras[kind].push(Object.fromEntries(LIST_FIELDS[kind].map(([field])=>[field,''])));
  if(!siteSections.includes(kind)){siteSections=[...siteSections,kind];renderSectionList();}
  siteDirty=true;renderListEditor(kind);
  document.querySelector('#site-'+kind+'-editor [data-rows] .site-list-row:last-child input,#site-'+kind+'-editor [data-rows] .site-list-row:last-child textarea')?.focus();
 });
 
-async function renderPreviewHtml(config){
+async function renderPreviewHtml(config,{samples=false}={}){
  const id=restaurantId;
- const response=await fetch('/api/restaurants/'+id+'/site/preview',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({config})});
+ const response=await fetch('/api/restaurants/'+id+'/site/preview',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({config,samples})});
  if(!response.ok){const result=await response.json().catch(()=>({}));throw Error(result.error||'Preview unavailable')}
  const html=await response.text();
  if(id!==restaurantId)throw Error('Restaurant changed');
@@ -936,7 +942,7 @@ async function buildTemplateGallery(){
  for(const t of siteTemplates){
   if(id!==restaurantId)return;
   try{
-   const html=await renderPreviewHtml({...siteConfig(),template:t.id});
+   const html=await renderPreviewHtml({...siteConfig(),template:t.id},{samples:true});
    const frame=document.createElement('iframe');frame.setAttribute('sandbox','');frame.setAttribute('aria-hidden','true');frame.tabIndex=-1;frame.title=t.label+' preview';frame.srcdoc=html;
    const holder=templateGrid.querySelector('[data-template="'+t.id+'"] .template-live-thumb');
    if(holder){holder.prepend(frame);fitThumb(holder);}
@@ -956,9 +962,25 @@ async function openTemplateDialog(t){
  const frame=document.querySelector('#template-frame');frame.removeAttribute('srcdoc');
  setDevice(document.querySelector('#template-stage'),tDeviceButtons,window.matchMedia('(max-width: 720px)').matches?'mobile':'desktop');
  templateDialog.showModal();
- try{frame.srcdoc=await renderPreviewHtml({...siteConfig(),template:t.id});}catch(error){document.querySelector('#template-dialog-blurb').textContent=error.message}
+ try{frame.srcdoc=await renderPreviewHtml({...siteConfig(),template:t.id},{samples:true});}catch(error){document.querySelector('#template-dialog-blurb').textContent=error.message}
 }
 document.querySelector('#template-close').addEventListener('click',()=>templateDialog.close());
+// One click: use this template, write the words if empty, save and publish (if the plan allows it).
+async function quickSetup(template,button){
+ if(!restaurantId){siteStatus.textContent='Select your business first.';return}
+ const id=restaurantId;if(button)button.disabled=true;siteStatus.textContent='Building your website…';
+ try{
+  const response=await fetch('/api/restaurants/'+id+'/site/quick-setup',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(template?{template}:{})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(data.error||'Website unavailable');
+  if(id!==restaurantId)return;
+  showSite({config:data.config,published:data.published});galleryFor=null;buildTemplateGallery();
+  siteStatus.textContent=data.code==='plan_required'?data.error:'Your website is live — use “Open live website” to see it. Change anything below and press Save website.';
+  document.querySelector('#site-live-open')?.scrollIntoView({behavior:'smooth',block:'center'});
+ }catch(error){siteStatus.textContent=error.message}finally{if(button)button.disabled=false}
+}
+document.querySelector('#site-quick-setup')?.addEventListener('click',e=>quickSetup(siteConfig().template,e.currentTarget));
+document.querySelector('#template-quick')?.addEventListener('click',e=>{const t=dialogTemplate?.id;templateDialog.close();quickSetup(t,e.currentTarget);});
 document.querySelector('#template-use').addEventListener('click',()=>{
  const input=templateGrid.querySelector('input[value="'+dialogTemplate?.id+'"]');
  if(input){input.checked=true;siteDirty=true;}
@@ -1487,7 +1509,7 @@ function showDomain(data){
  domainNote.textContent=!has?'':(!sitePublished&&data.status!=='connected'?'Saved. Your domain shows your website once it is published (publishing needs a plan). ':'')+(data.automatic?(stageNotes[data.stage]||'')+(data.last_error&&data.stage!=='live'?' ('+data.last_error+')':''):data.status==='connected'?'Your website is live on '+data.domain+'.':data.status==='verified'?'Ownership verified. The Mar-Khoor team is switching on HTTPS.':(data.last_error||''));
 }
 async function loadDomain(){if(!restaurantId)return;const id=restaurantId;const data=await api('/api/restaurants/'+id+'/site/domain');if(id===restaurantId)showDomain(data);loadDomainRequests().catch(()=>{});}
-async function loadDomainRequests(){const id=restaurantId;const {requests}=await api('/api/restaurants/'+id+'/site/domain/requests');if(id!==restaurantId||!requests.length)return;const latest=requests[0];const labels={requested:'waiting for confirmation',purchasing:'being registered',purchased:'registered — connecting automatically',failed:'could not be registered',rejected:'not approved'};document.querySelector('#domain-request-status').textContent='Your request for '+latest.domain+' is '+(labels[latest.status]||latest.status)+'.';}
+async function loadDomainRequests(){const id=restaurantId;const {requests}=await api('/api/restaurants/'+id+'/site/domain/requests');if(id!==restaurantId||!requests.length)return;const latest=requests[0];const labels={requested:latest.paid?'paid — being registered soon':'waiting for payment',purchasing:'being registered',purchased:'registered — connecting automatically',failed:'could not be registered',rejected:'not approved'};document.querySelector('#domain-request-status').textContent='Your request for '+latest.domain+' is '+(labels[latest.status]||latest.status)+'.';}
 document.querySelector('#domain-save').addEventListener('click',async event=>{
  const button=event.currentTarget;button.disabled=true;domainNote.textContent='Saving and connecting…';
  try{showDomain(await api('/api/restaurants/'+restaurantId+'/site/domain',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({domain:domainInput.value})}));}
@@ -1502,8 +1524,8 @@ document.querySelector('#domain-search-go').addEventListener('click',async event
  try{
   const {options}=await api('/api/restaurants/'+restaurantId+'/site/domain/search?name='+encodeURIComponent(document.querySelector('#domain-search').value));
   statusLine.textContent=options.length?'Available domains:':'Nothing available with that name. Try another.';
-  list.replaceChildren(...options.map(option=>{const li=document.createElement('li');const name=document.createElement('strong');name.textContent=option.domain;const price=document.createElement('span');price.className='small muted';price.textContent=new Intl.NumberFormat(undefined,{style:'currency',currency:option.currency||'USD'}).format(option.price_cents/100)+' first year';const pick=document.createElement('button');pick.type='button';pick.className='btn btn-primary btn-sm';pick.textContent='Request';
-   pick.addEventListener('click',async()=>{pick.disabled=true;try{await api('/api/restaurants/'+restaurantId+'/site/domain/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({domain:option.domain})});list.replaceChildren();statusLine.textContent='Requested '+option.domain+'. We will register and connect it for you.';}catch(error){statusLine.textContent=error.message;pick.disabled=false;}});
+  list.replaceChildren(...options.map(option=>{const li=document.createElement('li');const name=document.createElement('strong');name.textContent=option.domain;const price=document.createElement('span');price.className='small muted';const fmt=c=>new Intl.NumberFormat(undefined,{style:'currency',currency:option.currency||'USD'}).format(c/100);price.textContent=fmt(option.price_cents)+' first year'+(option.renewal_cents?' · then '+fmt(option.renewal_cents)+'/year':'')+' · includes SSL and setup';const pick=document.createElement('button');pick.type='button';pick.className='btn btn-primary btn-sm';pick.textContent='Request';
+   pick.addEventListener('click',async()=>{pick.disabled=true;try{await api('/api/restaurants/'+restaurantId+'/site/domain/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({domain:option.domain})});list.replaceChildren();statusLine.textContent='Requested '+option.domain+'. Our team will share payment details; after payment we register it and connect it to your website automatically.';}catch(error){statusLine.textContent=error.message;pick.disabled=false;}});
    li.append(name,price,pick);return li;}));
  }catch(error){statusLine.textContent=error.message;}
  finally{button.disabled=false;}

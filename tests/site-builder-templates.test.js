@@ -5,12 +5,12 @@ import { SITE_TEMPLATES, TEMPLATE_INFO, sanitizeSiteConfig, renderSitePage, gene
 
 const restaurant = { id: 4, name: 'Urban Cafe', slug: 'urban-cafe', currency: 'PKR', locale: 'en' };
 
-test('14 templates, each with gallery info and its own CSS', () => {
-  assert.equal(Object.keys(SITE_TEMPLATES).length, 14);
+test('41 templates (11 restaurant + 10 each for clinic, salon, hotel), each with gallery info and its own CSS', () => {
+  assert.equal(Object.keys(SITE_TEMPLATES).length, 41);
   for (const id of Object.keys(SITE_TEMPLATES)) {
     assert.ok(TEMPLATE_INFO[id]?.blurb && TEMPLATE_INFO[id].colors.length === 3, id);
     const html = renderSitePage({ restaurant, config: { template: id }, items: [] });
-    assert.match(html, new RegExp('class="site-template-' + id + '"'));
+    assert.match(html, new RegExp('class="site-template-' + id + ' layout-'));
     if (id !== 'classic') assert.match(html, new RegExp('body\\.site-template-' + id + '\\{'), id + ' css');
   }
 });

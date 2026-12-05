@@ -10,8 +10,8 @@ export async function loadRestaurant(pool, restaurantId) {
 
 export async function loadSite(pool, restaurant) {
   const [rows] = await pool.execute('SELECT config,description,published FROM restaurant_sites WHERE restaurant_id=? LIMIT 1', [restaurant.id]);
-  if (!rows.length) return { config: defaultSiteConfig(restaurant), description: '', published: false };
-  return { config: parse(rows[0].config, restaurant), description: rows[0].description ?? '', published: Boolean(rows[0].published) };
+  if (!rows.length) return { config: defaultSiteConfig(restaurant), description: '', published: false, saved: false };
+  return { config: parse(rows[0].config, restaurant), description: rows[0].description ?? '', published: Boolean(rows[0].published), saved: true };
 }
 
 // Saving never changes the published flag, so editing a live site cannot accidentally unpublish or publish it.
