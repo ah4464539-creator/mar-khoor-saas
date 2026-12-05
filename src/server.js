@@ -30,6 +30,7 @@ import { callingDiagnostics } from './whatsapp-calling.js';
 import { mediaRouter } from './media.js';
 import { menuImportRouter } from './menu-import-routes.js';
 import { customDomainRouting, domainsRouter } from './domains.js';
+import { comingSoonRouter } from './coming-soon.js';
 import { integrationHealthRouter } from './integration-health.js';
 import { createHostingerClient, hostingerConfig } from './hostinger-client.js';
 import { startDomainWorker } from './domain-automation.js';
@@ -99,6 +100,8 @@ app.get('/super-admin', (_req, res) => {
   res.set('X-Robots-Tag', 'noindex, nofollow');
   res.sendFile(path.resolve(publicDirectory, '../src/views/super-admin.html'), { cacheControl: false });
 });
+// Coming-soon mode (until SITE_LAUNCHED=1): homepage shows features only; sign-up and pricing pages are hidden.
+app.use(comingSoonRouter(publicDirectory));
 // Browsers must re-check pages, scripts and styles on every visit (cheap 304 via ETag), so a
 // deploy is seen immediately instead of an old cached copy running against the new API.
 app.use(express.static(publicDirectory, {
