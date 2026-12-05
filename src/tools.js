@@ -2,7 +2,7 @@
 // Business AI and AI Calling. Owner-approved USD prices, converted to the restaurant's currency
 // like plans. AI Calling with a new number adds the number's real monthly cost (Telnyx).
 // No express import: testable with mock pools.
-import { freeTesting } from './launch-mode.js';
+import { freeTesting, aiCallingPausedIn, AI_CALLING_PAUSED_MESSAGE } from './launch-mode.js';
 import { convertUsdMinor } from './fx-rates.js';
 import { numberSalesEnabled } from './number-sales.js';
 
@@ -69,6 +69,9 @@ export function toolCatalog(currency, country, { fx = null, env = process.env } 
       base_price_minor: { monthly: tool.usd, yearly: tool.usd * YEARLY_MONTHS },
     };
     if (key === 'calling') {
+      // Coming soon in some countries (AI_CALLING_PAUSED_COUNTRIES, Pakistan by default).
+      entry.paused = aiCallingPausedIn(country, env);
+      if (entry.paused) entry.paused_message = AI_CALLING_PAUSED_MESSAGE;
       entry.extra_minute_minor = local(EXTRA_MINUTE_USD, shown, fx);
       entry.number = {
         available: numberUsd !== null,

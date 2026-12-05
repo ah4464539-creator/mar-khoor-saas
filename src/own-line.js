@@ -9,6 +9,7 @@
 //
 // Additive table only (db/migrations/2026-11-27-own-line.sql); also created on first use.
 import crypto from 'node:crypto';
+import { aiCallingPausedIn, AI_CALLING_PAUSED_MESSAGE } from './launch-mode.js';
 import { seal, open } from './whatsapp-signup-core.js';
 import { ensureAssistant } from './voice-autoprovision.js';
 import { createSipLine, updateSipLine, deleteSipLine } from './providers/vapi-numbers.js';
@@ -126,6 +127,7 @@ export async function connectOwnLine(pool, restaurantId, body, { env = process.e
   if (!config.ready) return { status: 503, body: { error: 'Own-number connection is not set up on the server yet (' + config.missing.join(', ') + ').' } };
   const [restaurants] = await pool.execute('SELECT id,name,country_code FROM restaurants WHERE id=? LIMIT 1', [restaurantId]);
   if (!restaurants.length) return { status: 404, body: { error: 'Business not found' } };
+  if (aiCallingPausedIn(restaurants[0].country_code, env)) return { status: 409, body: { error: AI_CALLING_PAUSED_MESSAGE } };
   const deps = { vapiKey: config.vapiKey, templateAssistantId: config.templateAssistantId, fetcher };
   let assistantId;
   try { assistantId = await ensureAssistant(pool, restaurants[0], deps); }

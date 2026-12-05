@@ -21,7 +21,7 @@ test('setup validation: everything optional, values checked when given', () => {
 });
 
 function fakePool(seed = {}) {
-  const s = { rows: new Map(), whatsapp: [], inventory: [], numbers: [], sites: [], aiSettings: new Map(), setup: null, country: 'PK', slug: 'urban-cafe', ...seed };
+  const s = { rows: new Map(), whatsapp: [], inventory: [], numbers: [], sites: [], aiSettings: new Map(), setup: null, country: 'GR', slug: 'urban-cafe', ...seed };
   return { s, async execute(sql, a) {
     if (sql.startsWith('INSERT INTO restaurant_integrations')) { s.rows.set(a[0] + '|' + a[1], { restaurant_id: a[0], kind: a[1], mode: a[2], value: a[3], status: a[4], detail: null }); return [{}]; }
     if (sql.startsWith('SELECT kind,mode')) return [[...s.rows.values()].filter(r => r.restaurant_id === a[0])];
@@ -55,7 +55,7 @@ test('finish connects what is possible and reports honest pending steps', async 
   assert.match(by.whatsapp.detail, /Connect with Facebook/);
   assert.equal(by.ai_caller.status, 'connected');
   assert.match(by.ai_caller.detail, /\+924212345678.*Forward calls from 04235761234/);
-  assert.deepEqual(assigned, [[4, 'PK']]);
+  assert.deepEqual(assigned, [[4, 'GR']]);
   assert.equal(by.website.status, 'pending');
   assert.match(by.website.detail, /https:\/\/mar-khoor.com\/r\/urban-cafe/);
   assert.equal(pool.s.setup, 4);
@@ -129,4 +129,14 @@ test('own number: line set up shows next step; first call marks it connected', a
   caller = (await finishSetup(pool, 4, deps({ phone_number: '+306943636836', status: 'connected', first_call_at: new Date() }))).body.integrations.find(i => i.kind === 'ai_caller');
   assert.equal(caller.status, 'connected');
   assert.match(caller.detail, /your own number \+306943636836/);
+});
+
+test('Pakistan: AI Caller is "coming soon" (paused) and nothing is looked up or bought', async () => {
+  const pool = fakePool({ country: 'PK' });
+  await saveSetup(pool, 4, { ai_caller: { mode: 'import', value: '+923001234567' } });
+  let assigned = false;
+  const caller = (await finishSetup(pool, 4, { assignVoiceNumber: async () => { assigned = true; } })).body.integrations.find(i => i.kind === 'ai_caller');
+  assert.equal(caller.status, 'pending');
+  assert.match(caller.detail, /coming soon/);
+  assert.equal(assigned, false);
 });

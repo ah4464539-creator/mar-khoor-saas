@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { freeTesting, FREE_TESTING_LABEL, numberSalesAllowedIn, numberSalesCountries, testRestaurantIds, isTestRestaurant } from '../src/launch-mode.js';
+import { freeTesting, FREE_TESTING_LABEL, aiCallingPausedIn, aiCallingPausedCountries, numberSalesAllowedIn, numberSalesCountries, testRestaurantIds, isTestRestaurant } from '../src/launch-mode.js';
 import { planCatalog, chooseSubscription } from '../src/subscriptions.js';
-import { freeTestTools, TOOL_KEYS } from '../src/tools.js';
+import { freeTestTools, TOOL_KEYS, toolCatalog } from '../src/tools.js';
 import { onboardingRouter } from '../src/onboarding.js';
 
 async function serve(app, fn) {
@@ -59,7 +59,9 @@ test('free testing: every tool is free; paid mode uses FREE_TOOLS_FOR_TESTING on
 
 test('number sales countries and test businesses come from the environment', () => {
   assert.equal(numberSalesCountries({}), null);
-  assert.equal(numberSalesAllowedIn('PK', {}), true);
+  assert.equal(numberSalesAllowedIn('GR', {}), true);
+  assert.equal(numberSalesAllowedIn('PK', {}), false, 'AI Calling is paused in Pakistan by default');
+  assert.equal(numberSalesAllowedIn('PK', { AI_CALLING_PAUSED_COUNTRIES: 'none' }), true);
   const env = { NUMBER_SALES_COUNTRIES: ' gr , xx1, ' };
   assert.deepEqual([...numberSalesCountries(env)], ['GR']);
   assert.equal(numberSalesAllowedIn('GR', env), true);
@@ -83,3 +85,16 @@ test('public price list stays published and shows free plans while testing', asy
     });
   } finally { if (old !== undefined) process.env.PAYMENTS_ENABLED = old; }
 });
+
+test('AI Calling is paused in Pakistan by default; the list comes from the environment', () => {
+  assert.deepEqual([...aiCallingPausedCountries({})], ['PK']);
+  assert.equal(aiCallingPausedIn('pk', {}), true);
+  assert.equal(aiCallingPausedIn('GR', {}), false);
+  assert.equal(aiCallingPausedIn('PK', { AI_CALLING_PAUSED_COUNTRIES: 'none' }), false);
+  assert.deepEqual([...aiCallingPausedCountries({ AI_CALLING_PAUSED_COUNTRIES: ' pk, ae ,x1' })], ['PK', 'AE']);
+  const pk = toolCatalogFor('PK'), gr = toolCatalogFor('GR');
+  assert.equal(pk.paused, true);
+  assert.match(pk.paused_message, /coming soon/);
+  assert.equal(gr.paused, false);
+});
+function toolCatalogFor(country) { return toolCatalog('USD', country, { env: {} }).find(t => t.key === 'calling'); }

@@ -7,7 +7,7 @@ import { isAllowedImageRef } from './media-store.js';
 import { ensurePaymentTables, loadPaymentSettings, sanitizePaymentSettings, publicPaymentOptions } from './payment-options.js';
 import { audit, rateLimit } from './security.js';
 import { validateTemplate, sendTemplateMessage } from './whatsapp-templates.js';
-import { startNumber, verifyNumber, onboardingStatus } from './whatsapp-number-onboarding.js';
+import { startNumber, verifyNumber, onboardingStatus, numberCodeAvailable } from './whatsapp-number-onboarding.js';
 import { notifyCustomerOrderStatus } from './customer-push.js';
 import { vapidKeys, saveSubscription, removeSubscription, deviceCount, pushToRestaurant, getPreferences, savePreferences } from './web-push.js';
 import { getSignupConfig, completeSignup, connectionStatus, tokenForNumber, graphVersion } from './whatsapp-signup-core.js';
@@ -100,7 +100,10 @@ export function operationsRouter(pool) {
  });
  router.get('/restaurants/:restaurantId/whatsapp/signup',async(req,res)=>{
   const config=await getSignupConfig(pool);
-  res.json({enabled:Boolean(config.app_id&&config.config_id&&process.env.META_APP_SECRET),app_id:config.app_id,config_id:config.config_id,graph_version:graphVersion(),numbers:await connectionStatus(pool,req.restaurantId),number_code:{available:Boolean(process.env.WHATSAPP_ACCESS_TOKEN),status:await onboardingStatus(pool,req.restaurantId)}});
+  // Each business connects its own Meta account (Embedded Signup). When that is set up, the old "number + code"
+  // activation on Mar-Khoor's own WhatsApp account is hidden (Meta limits how many numbers one account can hold).
+  const enabled=Boolean(config.app_id&&config.config_id&&process.env.META_APP_SECRET);
+  res.json({enabled,app_id:config.app_id,config_id:config.config_id,graph_version:graphVersion(),numbers:await connectionStatus(pool,req.restaurantId),number_code:{available:numberCodeAvailable({enabled}),status:await onboardingStatus(pool,req.restaurantId)}});
  });
  // Order alerts on the owner's phone (Web Push).
  router.get('/restaurants/:restaurantId/push',async(req,res)=>{
@@ -124,6 +127,8 @@ export function operationsRouter(pool) {
  });
  // Number + code activation (no Facebook login): Meta sends a code by SMS or call.
  router.post('/restaurants/:restaurantId/whatsapp/number/start',rateLimit({windowMs:10*60000,max:5,name:'wa-number-start'}),express.json({limit:'4kb'}),async(req,res)=>{
+  const signup=await getSignupConfig(pool);
+  if(!numberCodeAvailable({enabled:Boolean(signup.app_id&&signup.config_id&&process.env.META_APP_SECRET)}))return res.status(409).json({error:'Connect WhatsApp with Facebook: each business uses its own Meta account.'});
   const result=await startNumber(pool,req.restaurantId,req.body||{});
   if(result.status===200)await audit(pool,{actorUserId:req.user.id,restaurantId:req.restaurantId,action:'whatsapp.number_code:'+String(result.body.phone).slice(-4)});
   else console.warn('WhatsApp number code failed for restaurant #'+req.restaurantId+': '+String(result.body.error).slice(0,160));

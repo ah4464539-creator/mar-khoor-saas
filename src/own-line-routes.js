@@ -4,6 +4,7 @@
 //   POST   /api/restaurants/:restaurantId/own-line/reset-password
 //   DELETE /api/restaurants/:restaurantId/own-line
 import express from 'express';
+import { aiCallingPausedIn, AI_CALLING_PAUSED_MESSAGE } from './launch-mode.js';
 import { requireAuth } from './auth.js';
 import { audit, rateLimit } from './security.js';
 import { LINE_TYPES, ownLineConfig, getOwnLine, ownLineView, connectOwnLine, resetOwnLinePassword, removeOwnLine, ensureOwnLineTable } from './own-line.js';
@@ -33,7 +34,9 @@ export function ownLineRouter(pool, { env = process.env, fetcher = fetch } = {})
     res.set('Cache-Control', 'no-store, private');
     try {
       const config = ownLineConfig(env);
-      res.json({ available: config.ready, missing: config.missing, line_types: LINE_TYPES, line: ownLineView(await getOwnLine(pool, req.restaurantId), env) });
+      const [countries] = await pool.execute('SELECT country_code FROM restaurants WHERE id=? LIMIT 1', [req.restaurantId]);
+      const paused = aiCallingPausedIn(countries[0]?.country_code, env);
+      res.json({ paused, paused_message: paused ? AI_CALLING_PAUSED_MESSAGE : null, available: config.ready, missing: config.missing, line_types: LINE_TYPES, line: ownLineView(await getOwnLine(pool, req.restaurantId), env) });
     } catch { res.status(503).json({ error: 'AI line unavailable' }); }
   });
   router.put(base, requireAuth, admin, rateLimit({ windowMs: 60000, max: 6, name: 'own-line' }), express.json({ limit: '4kb' }), async (req, res) => {

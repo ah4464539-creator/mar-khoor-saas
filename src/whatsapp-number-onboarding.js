@@ -162,3 +162,12 @@ export async function onboardingStatus(pool, restaurantId) {
     return rows[0] ? { phone: rows[0].display_phone, display_name: rows[0].display_name, status: rows[0].status } : null;
   } catch { return null; }
 }
+
+/** "Number + code" activation puts the number on Mar-Khoor's own WhatsApp Business Account. It is offered only
+ *  while Embedded Signup (each business connects its own Meta account) is not set up, unless
+ *  WHATSAPP_NUMBER_CODE=1 keeps both. Needs WHATSAPP_ACCESS_TOKEN. */
+export function numberCodeAvailable({ enabled, env = process.env } = {}) {
+  if (!env.WHATSAPP_ACCESS_TOKEN) return false;
+  if (env.WHATSAPP_NUMBER_CODE === '1') return true;
+  return !enabled;
+}
