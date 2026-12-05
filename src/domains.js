@@ -6,6 +6,7 @@ import { audit, rateLimit } from './security.js';
 import { ensureDomainsTable, primaryHosts, normalizeDomain, dnsRecords, verifyDomain, platformAddresses } from './domain-core.js';
 import { ensureDomainSetupTables, startDomainSetup, advanceDomainSetup, describeSetup } from './domain-automation.js';
 import { yearlyDomainPrice } from './hostinger-client.js';
+import { resalePrice, domainMargin } from './domain-pricing.js';
 export { customDomainRouting } from './domain-core.js';
 
 export function domainsRouter(pool, { resolver = dns, env = process.env, client = null } = {}) {
@@ -106,7 +107,8 @@ export function domainsRouter(pool, { resolver = dns, env = process.env, client 
         const domain = String(item.domain || '').toLowerCase();
         const tld = domain.split('.').slice(1).join('.');
         const price = await priceFor(tld);
-        if (price) options.push({ domain, price_cents: price.price_cents, renewal_cents: price.renewal_cents, currency: price.currency });
+        // The business sees our price (Hostinger price + margin); the Hostinger cost is never sent to them.
+        if (price) options.push({ domain, price_cents: resalePrice(price.price_cents, env), renewal_cents: resalePrice(price.renewal_cents || price.price_cents, env), currency: price.currency, includes: 'registration, DNS, SSL and connection to your website' });
       }
       res.json({ options });
     } catch { res.status(503).json({ error: 'Domain search is unavailable right now' }); }
@@ -124,18 +126,20 @@ export function domainsRouter(pool, { resolver = dns, env = process.env, client 
       if (!hit?.is_available || hit.is_premium) return res.status(409).json({ error: 'That domain is no longer available' });
       const price = await priceFor(domain.split('.').slice(1).join('.'));
       if (!price) return res.status(409).json({ error: 'That domain ending cannot be bought here' });
-      await pool.execute('INSERT INTO restaurant_domain_requests (restaurant_id,domain,item_id,price_cents,currency) VALUES (?,?,?,?,?)', [req.restaurantId, domain, price.item_id, price.price_cents, price.currency]);
+      await pool.execute('INSERT INTO restaurant_domain_requests (restaurant_id,domain,item_id,price_cents,currency,cost_cents,renewal_cents) VALUES (?,?,?,?,?,?,?)',
+        [req.restaurantId, domain, price.item_id, resalePrice(price.price_cents, env), price.currency, price.price_cents, resalePrice(price.renewal_cents || price.price_cents, env)]);
       await audit(pool, { actorUserId: req.user.id, restaurantId: req.restaurantId, action: 'site.domain_requested' });
-      res.status(201).json({ requested: domain });
+      res.status(201).json({ requested: domain, price_cents: resalePrice(price.price_cents, env), currency: price.currency });
     } catch { res.status(503).json({ error: 'Domain request is unavailable right now' }); }
   });
   router.get('/api/restaurants/:restaurantId/site/domain/requests', requireAuth, restaurantAdmin, async (req, res) => {
     if (!client) return res.json({ requests: [] });
-    try { await ensureDomainSetupTables(pool); const [rows] = await pool.execute('SELECT id,domain,price_cents,currency,status,error,created_at FROM restaurant_domain_requests WHERE restaurant_id=? ORDER BY id DESC LIMIT 5', [req.restaurantId]); res.json({ requests: rows }); }
+    try { await ensureDomainSetupTables(pool); const [rows] = await pool.execute('SELECT id,domain,price_cents,renewal_cents,currency,status,error,paid_at,created_at FROM restaurant_domain_requests WHERE restaurant_id=? ORDER BY id DESC LIMIT 5', [req.restaurantId]); res.json({ requests: rows.map(r => ({ ...r, paid: Boolean(r.paid_at) })) }); }
     catch { res.status(503).json({ error: 'Domain requests unavailable' }); }
   });
   router.get('/api/platform/domain-requests', requireAuth, superOnly, async (_req, res) => {
-    try { await ensureDomainSetupTables(pool); const [rows] = await pool.execute('SELECT q.id,q.restaurant_id,q.domain,q.price_cents,q.currency,q.status,q.error,q.created_at,r.name FROM restaurant_domain_requests q JOIN restaurants r ON r.id=q.restaurant_id ORDER BY q.id DESC LIMIT 200'); res.json({ requests: rows, enabled: Boolean(client) }); }
+    try { await ensureDomainSetupTables(pool); const [rows] = await pool.execute('SELECT q.id,q.restaurant_id,q.domain,q.price_cents,q.cost_cents,q.renewal_cents,q.currency,q.status,q.error,q.paid_at,q.created_at,r.name FROM restaurant_domain_requests q JOIN restaurants r ON r.id=q.restaurant_id ORDER BY q.id DESC LIMIT 200');
+      res.json({ requests: rows.map(r => ({ ...r, paid: Boolean(r.paid_at), profit_cents: r.cost_cents == null || r.price_cents == null ? null : r.price_cents - r.cost_cents })), enabled: Boolean(client), margin: domainMargin(env) }); }
     catch { res.status(503).json({ error: 'Domain requests unavailable' }); }
   });
   // Spends real money from the platform's Hostinger account. Super admin only, one click per request.
@@ -144,7 +148,10 @@ export function domainsRouter(pool, { resolver = dns, env = process.env, client 
     const id = Number(req.params.id);
     try {
       await ensureDomainSetupTables(pool);
-      const [claimed] = await pool.execute("UPDATE restaurant_domain_requests SET status='purchasing',error=NULL WHERE id=? AND status IN ('requested','failed')", [id]);
+      // Never spend Hostinger money before the business has paid (super admin marks it paid first).
+      const [[waiting]] = await pool.execute('SELECT paid_at,status FROM restaurant_domain_requests WHERE id=? LIMIT 1', [id]);
+      if (waiting && ['requested', 'failed'].includes(waiting.status) && !waiting.paid_at) return res.status(402).json({ error: 'Mark this request as paid first' });
+      const [claimed] = await pool.execute("UPDATE restaurant_domain_requests SET status='purchasing',error=NULL WHERE id=? AND status IN ('requested','failed') AND paid_at IS NOT NULL", [id]);
       if (!claimed.affectedRows) return res.status(409).json({ error: 'This request is not waiting for purchase' });
       const [[request]] = await pool.execute('SELECT * FROM restaurant_domain_requests WHERE id=?', [id]);
       try { await client.purchase(request.domain, request.item_id); }
@@ -159,6 +166,18 @@ export function domainsRouter(pool, { resolver = dns, env = process.env, client 
       await audit(pool, { actorUserId: req.user.id, restaurantId: request.restaurant_id, action: 'site.domain_purchased' });
       res.json({ purchased: request.domain });
     } catch { res.status(503).json({ error: 'Domain purchase unavailable' }); }
+  });
+  router.put('/api/platform/domain-requests/:id/paid', requireAuth, superOnly, async (req, res) => {
+    const id = Number(req.params.id), paid = req.body?.paid;
+    if (!Number.isSafeInteger(id) || typeof paid !== 'boolean') return res.status(400).json({ error: 'Invalid request' });
+    try {
+      await ensureDomainSetupTables(pool);
+      const [result] = await pool.execute('UPDATE restaurant_domain_requests SET paid_at=' + (paid ? 'CURRENT_TIMESTAMP' : 'NULL') + " WHERE id=? AND status IN ('requested','failed')", [id]);
+      if (!result.affectedRows) return res.status(409).json({ error: 'Only a waiting request can change' });
+      const [[row]] = await pool.execute('SELECT restaurant_id FROM restaurant_domain_requests WHERE id=?', [id]);
+      await audit(pool, { actorUserId: req.user.id, restaurantId: row?.restaurant_id ?? null, action: paid ? 'site.domain_paid' : 'site.domain_unpaid' });
+      res.json({ paid });
+    } catch { res.status(503).json({ error: 'Domain requests unavailable' }); }
   });
   router.put('/api/platform/domain-requests/:id/reject', requireAuth, superOnly, async (req, res) => {
     try { await ensureDomainSetupTables(pool); await pool.execute("UPDATE restaurant_domain_requests SET status='rejected' WHERE id=? AND status IN ('requested','failed')", [Number(req.params.id)]); res.json({ status: 'rejected' }); }

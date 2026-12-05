@@ -40,9 +40,12 @@ export const DOMAIN_REQUESTS_SQL = `CREATE TABLE IF NOT EXISTS restaurant_domain
  FOREIGN KEY (restaurant_id) REFERENCES restaurants(id) ON DELETE CASCADE
 ) ENGINE=InnoDB`;
 
+// Resale columns (added later): what Hostinger charges us, the renewal price and when the business paid.
+export const DOMAIN_REQUESTS_RESALE_SQL = 'ALTER TABLE restaurant_domain_requests ADD COLUMN IF NOT EXISTS cost_cents INT UNSIGNED NULL, ADD COLUMN IF NOT EXISTS renewal_cents INT UNSIGNED NULL, ADD COLUMN IF NOT EXISTS paid_at TIMESTAMP NULL';
+
 const ensured = new WeakMap();
 export function ensureDomainSetupTables(pool) {
-  if (!ensured.has(pool)) ensured.set(pool, (async () => { await ensureDomainsTable(pool); await pool.query(DOMAIN_SETUP_SQL); await pool.query(DOMAIN_REQUESTS_SQL); })().catch(error => { ensured.delete(pool); throw error; }));
+  if (!ensured.has(pool)) ensured.set(pool, (async () => { await ensureDomainsTable(pool); await pool.query(DOMAIN_SETUP_SQL); await pool.query(DOMAIN_REQUESTS_SQL); await pool.query(DOMAIN_REQUESTS_RESALE_SQL).catch(() => {}); })().catch(error => { ensured.delete(pool); throw error; }));
   return ensured.get(pool);
 }
 

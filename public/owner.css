@@ -804,3 +804,6 @@ body.owner-app[data-role="staff"] #bk-new{display:inline-flex}
 .owner-app .own-line-status.bad{border-color:#e03131}
 .owner-app .own-line-forward{margin:10px 0}
 .owner-app .own-line-forward summary{cursor:pointer;font-weight:600}
+/* One-click website card */
+.site-quick{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:12px 0}
+.site-quick h2{margin:0 0 4px;font-size:1.1rem}.site-quick p{margin:0;max-width:60ch}

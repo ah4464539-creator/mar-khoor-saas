@@ -1,6 +1,8 @@
 // AI website builder core: no express import, fully testable.
 //
 import { isMediaPath, isAllowedImageRef } from './media-store.js';
+import { NEW_TEMPLATES, PRESET_EXTRAS, NEW_TEMPLATE_CSS, artPaletteOf } from './site-templates.js';
+import { sampleArtUri } from './site-art.js';
 
 // Safety model: the AI (or the owner) only ever produces a small JSON config of plain text and
 // a choice from fixed lists. Pages are rendered by a fixed server-side template that escapes
@@ -13,7 +15,7 @@ export const THEMES = {
   blue: { bg: '#f2f7fd', ink: '#0f2236', accent: '#1565c0', accentInk: '#ffffff', card: '#ffffff', muted: '#46607a' },
   dark: { bg: '#14171a', ink: '#f1f1f1', accent: '#e0b84c', accentInk: '#14171a', card: '#1f2328', muted: '#b4bac0' },
 };
-export const SECTIONS = ['about', 'menu', 'hours', 'contact', 'offers', 'reviews', 'whatsapp', 'map'];
+export const SECTIONS = ['about', 'menu', 'hours', 'contact', 'offers', 'reviews', 'whatsapp', 'map', 'faq', 'team', 'amenities'];
 const DEFAULT_SECTIONS = ['about', 'menu', 'hours', 'contact'];
 // Website languages. The page text, fixed labels and AI copy follow the chosen language.
 export const SITE_LANGUAGES = Object.freeze({
@@ -28,15 +30,15 @@ export const SITE_LANGUAGES = Object.freeze({
   hi: { label: 'हिन्दी', lang: 'hi', dir: 'ltr', prompt: 'Hindi in Devanagari script' },
 });
 const LABELS = {
-  en: { menu: 'Menu', track: 'Track order', history: 'Order history', refunds: 'Refunds', explore: 'Explore menu', featured: 'Featured dish', exploreThe: 'Explore the', menuWord: 'Menu', orderOnline: 'Open cart & menu', noItems: 'No menu items available yet.', about: 'About us', hours: 'Opening hours', find: 'Find us', gallery: 'Gallery', other: 'Other items', offers: 'Offers & deals', reviews: 'What customers say', waTitle: 'Order on WhatsApp', waText: 'Send us your order or question on WhatsApp.', waButton: 'Chat on WhatsApp', mapTitle: 'Find us', mapButton: 'Open in Google Maps' },
-  es: { menu: 'Menú', track: 'Seguir pedido', history: 'Mis pedidos', refunds: 'Reembolsos', explore: 'Ver menú', featured: 'Plato destacado', exploreThe: 'Descubre el', menuWord: 'Menú', orderOnline: 'Abrir carrito y menú', noItems: 'Aún no hay productos.', about: 'Sobre nosotros', hours: 'Horario', find: 'Encuéntranos', gallery: 'Galería', other: 'Otros', offers: 'Ofertas', reviews: 'Opiniones', waTitle: 'Pide por WhatsApp', waText: 'Envíanos tu pedido o pregunta por WhatsApp.', waButton: 'Chatear en WhatsApp', mapTitle: 'Encuéntranos', mapButton: 'Abrir en Google Maps' },
-  fr: { menu: 'Menu', track: 'Suivre la commande', history: 'Mes commandes', refunds: 'Remboursements', explore: 'Voir le menu', featured: 'Plat vedette', exploreThe: 'Découvrez le', menuWord: 'Menu', orderOnline: 'Panier et menu', noItems: 'Aucun article pour le moment.', about: 'À propos', hours: 'Horaires', find: 'Nous trouver', gallery: 'Galerie', other: 'Autres', offers: 'Offres', reviews: 'Avis clients', waTitle: 'Commander sur WhatsApp', waText: 'Envoyez-nous votre commande ou question sur WhatsApp.', waButton: 'Écrire sur WhatsApp', mapTitle: 'Nous trouver', mapButton: 'Ouvrir dans Google Maps' },
-  de: { menu: 'Speisekarte', track: 'Bestellung verfolgen', history: 'Meine Bestellungen', refunds: 'Erstattungen', explore: 'Speisekarte ansehen', featured: 'Empfehlung', exploreThe: 'Entdecke die', menuWord: 'Speisekarte', orderOnline: 'Warenkorb & Karte', noItems: 'Noch keine Artikel.', about: 'Über uns', hours: 'Öffnungszeiten', find: 'So finden Sie uns', gallery: 'Galerie', other: 'Weitere', offers: 'Angebote', reviews: 'Kundenstimmen', waTitle: 'Per WhatsApp bestellen', waText: 'Senden Sie uns Ihre Bestellung oder Frage per WhatsApp.', waButton: 'WhatsApp-Chat', mapTitle: 'So finden Sie uns', mapButton: 'In Google Maps öffnen' },
-  tr: { menu: 'Menü', track: 'Siparişi takip et', history: 'Siparişlerim', refunds: 'İadeler', explore: 'Menüyü gör', featured: 'Öne çıkan', exploreThe: 'Keşfet:', menuWord: 'Menü', orderOnline: 'Sepet ve menü', noItems: 'Henüz ürün yok.', about: 'Hakkımızda', hours: 'Çalışma saatleri', find: 'Bize ulaşın', gallery: 'Galeri', other: 'Diğer', offers: 'Kampanyalar', reviews: 'Yorumlar', waTitle: 'WhatsApp ile sipariş', waText: 'Siparişinizi veya sorunuzu WhatsApp ile gönderin.', waButton: 'WhatsApp’tan yaz', mapTitle: 'Bize ulaşın', mapButton: 'Google Haritalar’da aç' },
-  hi: { menu: 'मेन्यू', track: 'ऑर्डर ट्रैक करें', history: 'मेरे ऑर्डर', refunds: 'रिफंड', explore: 'मेन्यू देखें', featured: 'खास डिश', exploreThe: 'हमारा', menuWord: 'मेन्यू', orderOnline: 'कार्ट और मेन्यू', noItems: 'अभी कोई आइटम नहीं है।', about: 'हमारे बारे में', hours: 'समय', find: 'हमें खोजें', gallery: 'गैलरी', other: 'अन्य', offers: 'ऑफ़र', reviews: 'ग्राहकों की राय', waTitle: 'WhatsApp पर ऑर्डर करें', waText: 'अपना ऑर्डर या सवाल WhatsApp पर भेजें।', waButton: 'WhatsApp पर चैट करें', mapTitle: 'हमें खोजें', mapButton: 'Google Maps में खोलें' },
-  ur: { menu: 'مینو', track: 'آرڈر ٹریک کریں', history: 'آرڈر ہسٹری', refunds: 'ریفنڈ', explore: 'مینو دیکھیں', featured: 'خاص ڈش', exploreThe: 'ہمارا', menuWord: 'مینو', orderOnline: 'آن لائن آرڈر کریں', noItems: 'ابھی مینو میں کوئی آئٹم دستیاب نہیں۔', about: 'ہمارے بارے میں', hours: 'اوقاتِ کار', find: 'ہمارا پتہ', gallery: 'گیلری', other: 'دیگر آئٹمز', offers: 'آفرز اور ڈیلز', reviews: 'ہمارے گاہک کیا کہتے ہیں', waTitle: 'واٹس ایپ پر آرڈر کریں', waText: 'اپنا آرڈر یا سوال ہمیں واٹس ایپ پر بھیجیں۔', waButton: 'واٹس ایپ پر بات کریں', mapTitle: 'ہمارا پتہ', mapButton: 'گوگل میپس میں کھولیں' },
-  roman: { menu: 'Menu', track: 'Order track karein', history: 'Order history', refunds: 'Refund', explore: 'Menu dekhein', featured: 'Khaas dish', exploreThe: 'Hamara', menuWord: 'Menu', orderOnline: 'Online order karein', noItems: 'Abhi menu mein koi item dastiyab nahi.', about: 'Hamare baare mein', hours: 'Auqaat-e-kaar', find: 'Hamara pata', gallery: 'Gallery', other: 'Deegar items', offers: 'Offers aur deals', reviews: 'Hamare customers kya kehte hain', waTitle: 'WhatsApp par order karein', waText: 'Apna order ya sawal hamein WhatsApp par bhejein.', waButton: 'WhatsApp par baat karein', mapTitle: 'Hamara pata', mapButton: 'Google Maps mein kholein' },
-  ar: { menu: 'القائمة', track: 'تتبع الطلب', history: 'سجل الطلبات', refunds: 'الاسترداد', explore: 'تصفح القائمة', featured: 'الطبق المميز', exploreThe: 'استكشف', menuWord: 'القائمة', orderOnline: 'اطلب الآن', noItems: 'لا توجد أصناف متاحة بعد.', about: 'من نحن', hours: 'ساعات العمل', find: 'موقعنا', gallery: 'معرض الصور', other: 'أصناف أخرى', offers: 'العروض', reviews: 'آراء عملائنا', waTitle: 'اطلب عبر واتساب', waText: 'أرسل طلبك أو سؤالك عبر واتساب.', waButton: 'تحدث عبر واتساب', mapTitle: 'موقعنا', mapButton: 'افتح في خرائط جوجل' },
+  en: { menu: 'Menu', track: 'Track order', history: 'Order history', refunds: 'Refunds', explore: 'Explore menu', featured: 'Featured dish', exploreThe: 'Explore the', menuWord: 'Menu', orderOnline: 'Open cart & menu', noItems: 'No menu items available yet.', about: 'About us', hours: 'Opening hours', find: 'Find us', gallery: 'Gallery', other: 'Other items', offers: 'Offers & deals', reviews: 'What customers say', waTitle: 'Order on WhatsApp', waText: 'Send us your order or question on WhatsApp.', waButton: 'Chat on WhatsApp', mapTitle: 'Find us', mapButton: 'Open in Google Maps' , faq: 'Questions & answers', team: 'Meet our team', amenities: 'Facilities' },
+  es: { menu: 'Menú', track: 'Seguir pedido', history: 'Mis pedidos', refunds: 'Reembolsos', explore: 'Ver menú', featured: 'Plato destacado', exploreThe: 'Descubre el', menuWord: 'Menú', orderOnline: 'Abrir carrito y menú', noItems: 'Aún no hay productos.', about: 'Sobre nosotros', hours: 'Horario', find: 'Encuéntranos', gallery: 'Galería', other: 'Otros', offers: 'Ofertas', reviews: 'Opiniones', waTitle: 'Pide por WhatsApp', waText: 'Envíanos tu pedido o pregunta por WhatsApp.', waButton: 'Chatear en WhatsApp', mapTitle: 'Encuéntranos', mapButton: 'Abrir en Google Maps' , faq: 'Preguntas frecuentes', team: 'Nuestro equipo', amenities: 'Servicios e instalaciones' },
+  fr: { menu: 'Menu', track: 'Suivre la commande', history: 'Mes commandes', refunds: 'Remboursements', explore: 'Voir le menu', featured: 'Plat vedette', exploreThe: 'Découvrez le', menuWord: 'Menu', orderOnline: 'Panier et menu', noItems: 'Aucun article pour le moment.', about: 'À propos', hours: 'Horaires', find: 'Nous trouver', gallery: 'Galerie', other: 'Autres', offers: 'Offres', reviews: 'Avis clients', waTitle: 'Commander sur WhatsApp', waText: 'Envoyez-nous votre commande ou question sur WhatsApp.', waButton: 'Écrire sur WhatsApp', mapTitle: 'Nous trouver', mapButton: 'Ouvrir dans Google Maps' , faq: 'Questions fréquentes', team: 'Notre équipe', amenities: 'Équipements' },
+  de: { menu: 'Speisekarte', track: 'Bestellung verfolgen', history: 'Meine Bestellungen', refunds: 'Erstattungen', explore: 'Speisekarte ansehen', featured: 'Empfehlung', exploreThe: 'Entdecke die', menuWord: 'Speisekarte', orderOnline: 'Warenkorb & Karte', noItems: 'Noch keine Artikel.', about: 'Über uns', hours: 'Öffnungszeiten', find: 'So finden Sie uns', gallery: 'Galerie', other: 'Weitere', offers: 'Angebote', reviews: 'Kundenstimmen', waTitle: 'Per WhatsApp bestellen', waText: 'Senden Sie uns Ihre Bestellung oder Frage per WhatsApp.', waButton: 'WhatsApp-Chat', mapTitle: 'So finden Sie uns', mapButton: 'In Google Maps öffnen' , faq: 'Häufige Fragen', team: 'Unser Team', amenities: 'Ausstattung' },
+  tr: { menu: 'Menü', track: 'Siparişi takip et', history: 'Siparişlerim', refunds: 'İadeler', explore: 'Menüyü gör', featured: 'Öne çıkan', exploreThe: 'Keşfet:', menuWord: 'Menü', orderOnline: 'Sepet ve menü', noItems: 'Henüz ürün yok.', about: 'Hakkımızda', hours: 'Çalışma saatleri', find: 'Bize ulaşın', gallery: 'Galeri', other: 'Diğer', offers: 'Kampanyalar', reviews: 'Yorumlar', waTitle: 'WhatsApp ile sipariş', waText: 'Siparişinizi veya sorunuzu WhatsApp ile gönderin.', waButton: 'WhatsApp’tan yaz', mapTitle: 'Bize ulaşın', mapButton: 'Google Haritalar’da aç' , faq: 'Sıkça sorulanlar', team: 'Ekibimiz', amenities: 'Olanaklar' },
+  hi: { menu: 'मेन्यू', track: 'ऑर्डर ट्रैक करें', history: 'मेरे ऑर्डर', refunds: 'रिफंड', explore: 'मेन्यू देखें', featured: 'खास डिश', exploreThe: 'हमारा', menuWord: 'मेन्यू', orderOnline: 'कार्ट और मेन्यू', noItems: 'अभी कोई आइटम नहीं है।', about: 'हमारे बारे में', hours: 'समय', find: 'हमें खोजें', gallery: 'गैलरी', other: 'अन्य', offers: 'ऑफ़र', reviews: 'ग्राहकों की राय', waTitle: 'WhatsApp पर ऑर्डर करें', waText: 'अपना ऑर्डर या सवाल WhatsApp पर भेजें।', waButton: 'WhatsApp पर चैट करें', mapTitle: 'हमें खोजें', mapButton: 'Google Maps में खोलें' , faq: 'अक्सर पूछे जाने वाले सवाल', team: 'हमारी टीम', amenities: 'सुविधाएँ' },
+  ur: { menu: 'مینو', track: 'آرڈر ٹریک کریں', history: 'آرڈر ہسٹری', refunds: 'ریفنڈ', explore: 'مینو دیکھیں', featured: 'خاص ڈش', exploreThe: 'ہمارا', menuWord: 'مینو', orderOnline: 'آن لائن آرڈر کریں', noItems: 'ابھی مینو میں کوئی آئٹم دستیاب نہیں۔', about: 'ہمارے بارے میں', hours: 'اوقاتِ کار', find: 'ہمارا پتہ', gallery: 'گیلری', other: 'دیگر آئٹمز', offers: 'آفرز اور ڈیلز', reviews: 'ہمارے گاہک کیا کہتے ہیں', waTitle: 'واٹس ایپ پر آرڈر کریں', waText: 'اپنا آرڈر یا سوال ہمیں واٹس ایپ پر بھیجیں۔', waButton: 'واٹس ایپ پر بات کریں', mapTitle: 'ہمارا پتہ', mapButton: 'گوگل میپس میں کھولیں' , faq: 'عام سوالات', team: 'ہماری ٹیم', amenities: 'سہولیات' },
+  roman: { menu: 'Menu', track: 'Order track karein', history: 'Order history', refunds: 'Refund', explore: 'Menu dekhein', featured: 'Khaas dish', exploreThe: 'Hamara', menuWord: 'Menu', orderOnline: 'Online order karein', noItems: 'Abhi menu mein koi item dastiyab nahi.', about: 'Hamare baare mein', hours: 'Auqaat-e-kaar', find: 'Hamara pata', gallery: 'Gallery', other: 'Deegar items', offers: 'Offers aur deals', reviews: 'Hamare customers kya kehte hain', waTitle: 'WhatsApp par order karein', waText: 'Apna order ya sawal hamein WhatsApp par bhejein.', waButton: 'WhatsApp par baat karein', mapTitle: 'Hamara pata', mapButton: 'Google Maps mein kholein' , faq: 'Aam sawalat', team: 'Hamari team', amenities: 'Sahooliyat' },
+  ar: { menu: 'القائمة', track: 'تتبع الطلب', history: 'سجل الطلبات', refunds: 'الاسترداد', explore: 'تصفح القائمة', featured: 'الطبق المميز', exploreThe: 'استكشف', menuWord: 'القائمة', orderOnline: 'اطلب الآن', noItems: 'لا توجد أصناف متاحة بعد.', about: 'من نحن', hours: 'ساعات العمل', find: 'موقعنا', gallery: 'معرض الصور', other: 'أصناف أخرى', offers: 'العروض', reviews: 'آراء عملائنا', waTitle: 'اطلب عبر واتساب', waText: 'أرسل طلبك أو سؤالك عبر واتساب.', waButton: 'تحدث عبر واتساب', mapTitle: 'موقعنا', mapButton: 'افتح في خرائط جوجل' , faq: 'الأسئلة الشائعة', team: 'فريقنا', amenities: 'المرافق' },
 };
 // Layout presets are strictly allowlisted. Existing published sites stay on the original Classic layout.
 export const SITE_TEMPLATES = Object.freeze({
@@ -54,6 +56,7 @@ export const SITE_TEMPLATES = Object.freeze({
   care: 'Clinic Care',
   resort: 'Resort Stay',
   blush: 'Blush Studio',
+  ...Object.fromEntries(Object.entries(NEW_TEMPLATES).map(([id, t]) => [id, t.label])),
 });
 // Gallery details shown to owners when choosing a template.
 export const TEMPLATE_INFO = Object.freeze({
@@ -71,11 +74,25 @@ export const TEMPLATE_INFO = Object.freeze({
   care: { blurb: 'Calm white and teal, trustworthy', best: 'Clinics, doctors, dentists', colors: ['#f4fbfb', '#0f8a8a', '#12343b'], types: ['clinic'] },
   resort: { blurb: 'Sand, navy and gold, spacious', best: 'Hotels, guest houses, resorts', colors: ['#f7f2ea', '#1f3a5f', '#c9a227'], types: ['hotel'] },
   blush: { blurb: 'Soft lilac and rose, elegant', best: 'Salons, spas, beauty studios', colors: ['#fbf5fa', '#b0487f', '#3e2238'], types: ['salon'] },
+  ...Object.fromEntries(Object.entries(NEW_TEMPLATES).map(([id, t]) => [id, { blurb: t.blurb, best: t.best, colors: [t.bg, t.accent, t.ink], types: [t.category], layout: t.layout }])),
 });
+const LAYOUTS = ['split', 'center', 'cover'];
+/** Hero layout of a template: split (text beside picture), center, or cover (full-width picture). */
+export const templateLayout = id => (LAYOUTS.includes(NEW_TEMPLATES[id]?.layout) ? NEW_TEMPLATES[id].layout : PRESET_EXTRAS[id]?.layout || 'split');
+/** Business type a template was made for (restaurant presets have no types). */
+export const templateCategory = id => TEMPLATE_INFO[id]?.types?.[0] || 'restaurant';
+const artPalette = id => (NEW_TEMPLATES[id] ? artPaletteOf(NEW_TEMPLATES[id]) : PRESET_EXTRAS[id]?.art || PRESET_EXTRAS.classic.art);
+// Each template starts its sample pictures at a different scene so neighbouring templates look different.
+const artStart = id => [...String(id)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 6;
+/** A sample picture for a template, as a data: URI (index 0 is the hero picture). */
+export const templateArt = (id, index = 0) => sampleArtUri(templateCategory(id), artStart(id) + index, artPalette(id));
 /** Templates suggested first for a type of business (the rest stay available). */
 export function templatesFor(category) {
-  return Object.keys(SITE_TEMPLATES).sort((a, b) => Number((TEMPLATE_INFO[b]?.types || ['restaurant']).includes(category)) - Number((TEMPLATE_INFO[a]?.types || ['restaurant']).includes(category)));
+  const own = Object.keys(SITE_TEMPLATES).filter(id => (TEMPLATE_INFO[id]?.types || ['restaurant']).includes(category));
+  return own.length ? own : Object.keys(SITE_TEMPLATES).filter(id => !TEMPLATE_INFO[id]?.types);
 }
+/** Best first template for a new website of this business type (one-click ready). */
+export const defaultTemplateFor = category => templatesFor(category)[0] || 'classic';
 export const SITE_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data: https:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 const clean = (value, max, { newlines = false } = {}) => {
@@ -104,7 +121,7 @@ export function displayTagline(tagline, name, category) {
 
 export function defaultSiteConfig(restaurant) {
   const name = clean(restaurant?.name, 80) || 'Our restaurant';
-  return { template: 'classic', theme: 'green', headline: name, tagline: categoryTagline(name, restaurant?.category), about: '', hours: '', phone: '', address: '', sections: [...DEFAULT_SECTIONS] };
+  return { template: restaurant?.category && restaurant.category !== 'restaurant' ? defaultTemplateFor(restaurant.category) : 'classic', theme: 'green', headline: name, tagline: categoryTagline(name, restaurant?.category), about: '', hours: '', phone: '', address: '', sections: [...DEFAULT_SECTIONS] };
 }
 
 // Accepts untrusted input (owner form or AI output) and returns a config that is always safe to store.
@@ -132,9 +149,19 @@ export function sanitizeSiteConfig(input, restaurant) {
     ...(cleanList(source.offers, 6, o => ({ title: clean(o?.title, 60), text: clean(o?.text, 160), price: clean(o?.price, 30) }), o => o.title).length ? { offers: cleanList(source.offers, 6, o => ({ title: clean(o?.title, 60), text: clean(o?.text, 160), price: clean(o?.price, 30) }), o => o.title) } : {}),
     ...(cleanList(source.reviews, 6, r => ({ name: clean(r?.name, 40), text: clean(r?.text, 300) }), r => r.text).length ? { reviews: cleanList(source.reviews, 6, r => ({ name: clean(r?.name, 40), text: clean(r?.text, 300) }), r => r.text) } : {}),
     ...(/^\+?[0-9 ()-]{7,20}$/.test(clean(source.whatsapp, 25)) ? { whatsapp: clean(source.whatsapp, 25) } : {}),
+    ...(faqList(source.faq).length ? { faq: faqList(source.faq) } : {}),
+    ...(teamList(source.team).length ? { team: teamList(source.team) } : {}),
+    ...(amenityList(source.amenities).length ? { amenities: amenityList(source.amenities) } : {}),
+    // Sample pictures fill the hero while the owner has no photo; the owner can switch them off.
+    ...(source.sampleArt === false ? { sampleArt: false } : {}),
     sections: sections.length ? sections : base.sections,
   };
 }
+// Avatar letters for a team card: first letters of the first two words, skipping titles like Dr or Mr.
+const initials = name => name.split(/\s+/).filter(w => w && !/^(dr|mr|mrs|ms|miss|prof|sir|hakeem|hakim)\.?$/i.test(w)).slice(0, 2).map(w => [...w][0]).join('').toUpperCase();
+const faqList = list => cleanList(list, 8, f => ({ q: clean(f?.q, 140), a: clean(f?.a, 500, { newlines: true }) }), f => f.q && f.a);
+const teamList = list => cleanList(list, 8, m => ({ name: clean(m?.name, 60), role: clean(m?.role, 80), text: clean(m?.text, 200) }), m => m.name);
+const amenityList = list => [...new Set((Array.isArray(list) ? list : []).slice(0, 24).map(a => clean(a, 40)).filter(Boolean))].slice(0, 12);
 // Owner-entered lists (offers, real customer reviews): fixed size, plain text only.
 function cleanList(list, max, map, keep) {
   return (Array.isArray(list) ? list : []).slice(0, max * 2).map(map).filter(keep).slice(0, max);
@@ -264,7 +291,27 @@ body.site-template-noir{background:#0c0c0c;color:#f4f4f4;font-family:Georgia,'Ti
 .site-template-noir .dish,.site-template-noir .info-card{background:#121212;border:1px solid #ffffff1f;border-radius:0}.site-template-noir .dish-photo,.site-template-noir .feature-photo{border-radius:0}
 .site-template-noir .section-heading em{color:#b89b5e;font-style:italic}.site-template-noir .category-nav a{color:#ddd;border-color:#ffffff40;border-radius:0}.site-template-noir a{color:#d8c08a}
 `;
-const SECTION_CSS = '.site-banner{background:#ff952f;color:#1b0e06;text-align:center;font-weight:700;padding:9px 16px;font-size:.92rem}'
+// Hero layouts. Split is the original; center stacks the picture under the text; cover puts the
+// picture behind the text across the full width with a dark veil so the text stays readable.
+const LAYOUT_CSS = `
+.feature-picture{padding:0;min-height:0;overflow:hidden}.feature-picture .feature-photo{margin:0;aspect-ratio:4/3;border-radius:inherit}
+.layout-center .hero .wrap{grid-template-columns:minmax(0,1fr);text-align:center;justify-items:center}
+.layout-center .hero p{margin-inline:auto}.layout-center .hero .feature{width:min(720px,100%)}.layout-center .hero .feature-picture .feature-photo{aspect-ratio:16/8}
+.layout-cover .hero{position:relative;overflow:hidden;isolation:isolate}
+.layout-cover .hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.layout-cover.has-hero-bg .hero::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#000c 0,#0008 55%,#0003)}
+.layout-cover.has-hero-bg .hero,.layout-cover.has-hero-bg .hero h1{color:#fff}.layout-cover.has-hero-bg .hero p{color:#ffffffd9}
+.layout-cover .hero .wrap{min-height:clamp(420px,62vh,640px)}
+.layout-cover .hero .feature{background:#0000004d;border-color:#ffffff40;color:#fff;backdrop-filter:blur(6px)}.layout-cover .hero .feature p{color:#ffffffcc}
+.hero-copy .btn+.btn{margin-inline-start:8px}
+[dir=rtl] .layout-cover.has-hero-bg .hero::after{background:linear-gradient(270deg,#000c 0,#0008 55%,#0003)}
+`;
+const SECTION_CSS = '.faq-list{display:grid;gap:10px}.faq-item{padding:16px 20px;border:1px solid #ffffff24;border-radius:16px}.faq-item summary{cursor:pointer;font-weight:700;font-size:1.05rem}.faq-item p{margin:.6em 0 0;opacity:.85}'
+  + '.team-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}.team-card{padding:22px;border:1px solid #ffffff24;border-radius:20px;text-align:center}.team-card h3{margin:.5em 0 0}.team-card p{margin:.3em 0 0;opacity:.85}'
+  + '.team-avatar{display:grid;place-items:center;width:64px;height:64px;margin:auto;border-radius:50%;background:#ff952f;color:#1b0e06;font-weight:800;font-size:1.3rem}.team-role{font-weight:700;opacity:1!important}'
+  + '.amenity-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}.amenity{padding:10px 16px;border:1px solid #ffffff24;border-radius:999px;font-weight:600}.amenity::before{content:"✓ ";opacity:.7}'
+  + '.dish-footer{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}.dish-footer span{opacity:.75;font-size:.9rem}'
+  + '.site-banner{background:#ff952f;color:#1b0e06;text-align:center;font-weight:700;padding:9px 16px;font-size:.92rem}'
   + '.review-card blockquote{margin:0}.review-card blockquote p{font-size:1.05rem;font-style:italic}.review-name{font-weight:700;opacity:.8}'
   + '.wa-cta,.map-cta{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.wa-cta .btn{background:#25d366;color:#06301a}';
 
@@ -285,8 +332,34 @@ function extraLinks(list) {
     .map(l => '<a href="' + escapeHtml(l.href) + '">' + escapeHtml(clean(l.label, 40)) + '</a>').join('');
 }
 
+const SCHEMA_TYPES = { restaurant: 'Restaurant', clinic: 'MedicalClinic', salon: 'BeautySalon', hotel: 'Hotel' };
+/** Search and sharing tags: canonical link, Open Graph / Twitter preview and schema.org data. */
+export function seoHead({ restaurant, config: c, category = 'restaurant', siteUrl = '', page = null, menuUrl = '' }) {
+  let url;
+  try { url = new URL(siteUrl); if (url.protocol !== 'https:' && url.protocol !== 'http:') url = null; } catch { url = null; }
+  const title = (page ? clean(page.title, 160) + ' · ' : '') + clean(restaurant.name, 160);
+  const description = clean(page?.description || c.tagline, 200);
+  const image = url && (c.cover || c.logo) ? new URL(c.cover || c.logo, url).href : '';
+  const tags = (url ? '<link rel="canonical" href="' + escapeHtml(url.href) + '"><meta property="og:url" content="' + escapeHtml(url.href) + '">' : '')
+    + '<meta property="og:type" content="website"><meta property="og:title" content="' + escapeHtml(title) + '"><meta property="og:description" content="' + escapeHtml(description) + '">'
+    + '<meta property="og:site_name" content="' + escapeHtml(clean(restaurant.name, 160)) + '">'
+    + (image ? '<meta property="og:image" content="' + escapeHtml(image) + '"><meta name="twitter:card" content="summary_large_image">' : '<meta name="twitter:card" content="summary">');
+  if (page || !url) return tags;
+  const data = { '@context': 'https://schema.org', '@type': SCHEMA_TYPES[category] || 'LocalBusiness', name: clean(restaurant.name, 160), url: url.href };
+  if (description) data.description = description;
+  if (c.phone) data.telephone = c.phone;
+  if (c.address) data.address = { '@type': 'PostalAddress', streetAddress: c.address, ...(/^[A-Z]{2}$/.test(restaurant.country_code || '') ? { addressCountry: restaurant.country_code } : {}) };
+  if (image) data.image = image;
+  if (category === 'restaurant' && menuUrl) data.hasMenu = new URL(menuUrl, url).href;
+  if (/^[A-Z]{3}$/.test(restaurant.currency || '')) data.currenciesAccepted = restaurant.currency;
+  const graph = [data];
+  if (c.faq?.length && c.sections.includes('faq')) graph.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: c.faq.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) });
+  // JSON inside <script> cannot close the tag: every < is written as \u003c.
+  return tags + graph.map(item => '<script type="application/ld+json">' + JSON.stringify(item).replace(/</g, '\\u003c') + '</script>').join('');
+}
+
 // Public storefront markup. All restaurant copy and item data are escaped before rendering.
-export function renderSitePage({ restaurant, config, items }, { assistant = '', links = null, page = null, booking = null } = {}) {
+export function renderSitePage({ restaurant, config, items }, { assistant = '', links = null, page = null, booking = null, samples = false, siteUrl = '' } = {}) {
   const c = sanitizeSiteConfig(config, restaurant);
   c.tagline = displayTagline(c.tagline, restaurant.name, booking?.category);
   const t = { bg: '#0b0b0d', ink: '#fff8ef', accent: '#ff952f', accentInk: '#190d05', card: '#181719', muted: '#bfb6ae' };
@@ -318,8 +391,14 @@ export function renderSitePage({ restaurant, config, items }, { assistant = '', 
       + (className === 'dish-photo' ? ' loading="lazy"' : '') + '>';
   };
   const logo = c.logo ? '<img class="site-logo" src="' + escapeHtml(c.logo) + '" alt="" width="40" height="40">' : '';
-  const gallery = (c.gallery ?? []).map(src => '<li><img src="' + escapeHtml(src) + '" alt="" loading="lazy" decoding="async"></li>').join('');
+  const gallery = (c.gallery?.length ? c.gallery : samples ? [1, 2, 3, 4].map(i => templateArt(c.template, i)) : []).map(src => '<li><img src="' + escapeHtml(src) + '" alt="" loading="lazy" decoding="async"></li>').join('');
   const L = LABELS[c.language || 'en'];
+  const layout = templateLayout(c.template);
+  // Sample picture: only while the owner has no cover and no featured food photo, unless switched off.
+  const featuredPhoto = menuVisible && items.some(item => isAllowedImageRef(item.image_url));
+  const art = c.sampleArt !== false && !c.cover && !featuredPhoto ? templateArt(c.template, 0) : '';
+  const heroImage = c.cover || art;
+  const artImg = src => '<img class="feature-photo' + (src === art ? ' sample-art' : '') + '" src="' + escapeHtml(src) + '" alt="" decoding="async">';
   const groups = new Map();
   if (menuVisible) for (const item of items.slice(0, 100)) {
     const category = clean(item.category, 80) || L.other;
@@ -359,6 +438,13 @@ export function renderSitePage({ restaurant, config, items }, { assistant = '', 
     + c.reviews.map(r => '<li class="info-card review-card"><blockquote><p>“' + escapeHtml(r.text) + '”</p></blockquote>' + (r.name ? '<p class="review-name">— ' + escapeHtml(r.name) + '</p>' : '') + '</li>').join('') + '</ul></section>' : '';
   blocks.whatsapp = waDigits.length >= 7 ? '<section class="info-card wa-cta" id="whatsapp"><div><h2>' + escapeHtml(L.waTitle) + '</h2><p>' + escapeHtml(L.waText) + '</p></div><a class="btn" href="https://wa.me/' + waDigits + '" rel="noopener">' + escapeHtml(L.waButton) + '</a></section>' : '';
   blocks.map = mapHref ? '<section class="info-card map-cta" id="map"><div><h2>' + escapeHtml(L.mapTitle) + '</h2><p>' + escapeHtml(c.address) + '</p></div><a class="btn" href="' + escapeHtml(mapHref) + '" rel="noopener">' + escapeHtml(L.mapButton) + '</a></section>' : '';
+  blocks.faq = c.faq?.length ? '<section id="faq"><div class="section-heading"><h2>' + escapeHtml(L.faq) + '</h2></div><div class="faq-list">'
+    + c.faq.map(f => '<details class="faq-item"><summary>' + escapeHtml(f.q) + '</summary>' + f.a.split(/\n+/).filter(Boolean).map(p => '<p>' + escapeHtml(p) + '</p>').join('') + '</details>').join('') + '</div></section>' : '';
+  blocks.team = c.team?.length ? '<section id="team"><div class="section-heading"><h2>' + escapeHtml(L.team) + '</h2></div><ul class="team-grid">'
+    + c.team.map(m => '<li class="team-card"><span class="team-avatar" aria-hidden="true">' + escapeHtml(initials(m.name)) + '</span><h3>' + escapeHtml(m.name) + '</h3>'
+      + (m.role ? '<p class="team-role">' + escapeHtml(m.role) + '</p>' : '') + (m.text ? '<p>' + escapeHtml(m.text) + '</p>' : '') + '</li>').join('') + '</ul></section>' : '';
+  blocks.amenities = c.amenities?.length ? '<section id="amenities"><div class="section-heading"><h2>' + escapeHtml(L.amenities) + '</h2></div><ul class="amenity-list">'
+    + c.amenities.map(a => '<li class="amenity">' + escapeHtml(a) + '</li>').join('') + '</ul></section>' : '';
   const body = (food ? '' : servicesBlock) + c.sections.map(name => blocks[name] || '').join('') + (food ? servicesBlock : '')
     + (gallery ? '<section class="site-gallery" aria-label="' + escapeHtml(L.gallery) + '"><h2>' + escapeHtml(L.gallery) + '</h2><ul>' + gallery + '</ul></section>' : '');
   const chosenLanguage = c.language ? SITE_LANGUAGES[c.language] : null;
@@ -369,6 +455,7 @@ export function renderSitePage({ restaurant, config, items }, { assistant = '', 
   return '<!doctype html><html lang="' + escapeHtml(lang) + '" dir="' + dir + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<link rel="manifest" href="/r/' + slug + '/manifest.webmanifest"><meta name="theme-color" content="' + (TEMPLATE_INFO[c.template]?.colors?.[0] || '#16120F') + '"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="' + escapeHtml(clean(restaurant.name, 30)) + '"><link rel="apple-touch-icon" href="' + escapeHtml(c.logo || '/app-icons/apple-touch-180.png') + '">'
     + '<title>' + (page ? escapeHtml(clean(page.title, 160)) + ' · ' : '') + restaurantName + '</title><meta name="description" content="' + escapeHtml(page?.description || c.tagline) + '">'
+    + seoHead({ restaurant, config: c, category: booking?.category || 'restaurant', siteUrl, page, menuUrl: menuVisible && items.length ? menuHref : '' })
     + `<style>
 *{box-sizing:border-box}
 html{scroll-padding-top:16px}
@@ -408,16 +495,16 @@ main section+section{margin-top:22px}
 .site-footer .wrap{padding-block:24px 85px}
 @media(max-width:720px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.feature{min-height:0}.menu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:430px){.wrap{width:calc(100% - 32px)}.menu-grid{gap:10px}.dish{padding:14px;border-radius:18px}.site-nav{gap:8px 14px}.site-nav a{min-height:44px;display:inline-flex;align-items:center}}
-` + SITE_TEMPLATE_CSS + EXTRA_TEMPLATE_CSS + SECTION_CSS + CONTENT_CSS + '</style><style>'
+` + SITE_TEMPLATE_CSS + EXTRA_TEMPLATE_CSS + NEW_TEMPLATE_CSS + LAYOUT_CSS + SECTION_CSS + CONTENT_CSS + '</style><style>'
     + (assistant ? assistantCss(t) : '')
-    + '</style></head><body class="site-template-' + c.template + '">'
+    + '</style></head><body class="site-template-' + c.template + ' layout-' + layout + (layout === 'cover' && heroImage ? ' has-hero-bg' : '') + '">'
     + (c.banner ? '<div class="site-banner">' + escapeHtml(c.banner) + '</div>' : '')
     + '<header class="site-header"><div class="wrap"><a class="wordmark" href="' + (page ? '/r/' + slug : '#top') + '">' + logo + restaurantName + '</a>'
     + '<nav class="site-nav" aria-label="Customer navigation">' + (menuVisible ? '<a href="' + (page ? '/r/' + slug : '') + '#menu">' + escapeHtml(L.menu) + '</a>' : '') + orderLinks + extraLinks(links?.nav) + '</nav></div></header>'
-    + (page ? '' : '<div class="hero" id="top"><div class="wrap"><div><h1>' + restaurantName + '</h1>' + introHeadline + '<p>' + escapeHtml(c.tagline) + '</p>'
+    + (page ? '' : '<div class="hero" id="top">' + (layout === 'cover' && heroImage ? '<img class="hero-bg' + (heroImage === art ? ' sample-art' : '') + '" src="' + escapeHtml(heroImage) + '" alt="" decoding="async">' : '') + '<div class="wrap"><div class="hero-copy"><h1>' + restaurantName + '</h1>' + introHeadline + '<p>' + escapeHtml(c.tagline) + '</p>'
     + (booking && !food ? '<a class="btn" href="' + bookHref + '">' + escapeHtml(booking.label) + '</a>' : '') + (menuVisible ? '<a class="btn" href="#menu">' + escapeHtml(L.explore) + '</a>' : '') + (booking && food ? ' <a class="btn" href="' + bookHref + '">' + escapeHtml(booking.label) + '</a>' : '') + '</div>'
-    + (c.cover && !featured ? '<aside class="feature" aria-label="Restaurant photo"><img class="feature-photo" src="' + escapeHtml(c.cover) + '" alt="" decoding="async"></aside>' : '')
-    + (featured ? '<aside class="feature" aria-label="' + escapeHtml(L.featured) + '">' + (c.cover ? '<img class="feature-photo" src="' + escapeHtml(c.cover) + '" alt="" decoding="async">' : picture(featured, 'feature-photo')) + '<span>' + escapeHtml(L.featured) + '</span><h2>'
+    + (heroImage && !featured && layout !== 'cover' ? '<aside class="feature feature-picture" aria-label="Photo">' + artImg(heroImage) + '</aside>' : '')
+    + (featured ? '<aside class="feature" aria-label="' + escapeHtml(L.featured) + '">' + (layout === 'cover' ? '' : c.cover ? artImg(c.cover) : picture(featured, 'feature-photo') || (art ? artImg(art) : '')) + '<span>' + escapeHtml(L.featured) + '</span><h2>'
       + escapeHtml(clean(featured.name, 180)) + '</h2>'
       + (featured.description ? '<p>' + escapeHtml(clean(featured.description, 300)) + '</p>' : '')
       + '<strong>' + price(featured) + '</strong></aside>' : '') + '</div></div>')

@@ -101,7 +101,8 @@ test('AI output is sanitized and cannot set phone, address or hours',async()=>{
  assert.equal(result.config.hours,'11-11');
  assert.equal(result.config.address,'');
  const html=renderSitePage({restaurant,config:result.config,items});
- assert.ok(!html.includes('<img'));
+ assert.ok(!html.includes('<img src=x'));
+ assert.ok(html.includes('&lt;img src=x onerror=1&gt;'));
  assert.equal(sent.response_format.type,'json_object');
  assert.ok(sent.messages[0].content.includes('untrusted'));
  assert.ok(sent.messages[1].content.includes('Zinger Burger'));
@@ -117,16 +118,16 @@ test('templates are allowlisted, existing sites stay classic and each preset has
  assert.equal(defaultSiteConfig(restaurant).template,'classic');
  assert.equal(sanitizeSiteConfig({template:'constructor'},restaurant).template,'classic');
  assert.equal(sanitizeSiteConfig({template:'" onload="alert(1)'},restaurant).template,'classic');
- assert.deepEqual(Object.keys(SITE_TEMPLATES),['classic','bistro','minimal','midnight','summit','street','cafe','desi','bakery','fresh','noir','care','resort','blush']);
+ assert.deepEqual(Object.keys(SITE_TEMPLATES).slice(0,14),['classic','bistro','minimal','midnight','summit','street','cafe','desi','bakery','fresh','noir','care','resort','blush']);
  for(const id of Object.keys(SITE_TEMPLATES)){
   const config=sanitizeSiteConfig({template:id,headline:'Hello'},restaurant);
   assert.equal(config.template,id);
   const html=renderSitePage({restaurant,config,items});
-  assert.match(html,new RegExp('body class="site-template-'+id+'"'));
+  assert.match(html,new RegExp('body class="site-template-'+id+' layout-'));
   assert.match(html,/href="\/menu\.html\?restaurant=cheema-cafe"/);
   assert.ok(!html.includes('<script'));
  }
- assert.match(renderSitePage({restaurant,config:{template:'<img>',headline:'Bad'},items}),/<body class="site-template-classic">/);
+ assert.match(renderSitePage({restaurant,config:{template:'<img>',headline:'Bad'},items}),/<body class="site-template-classic layout-split">/);
 });
 
 test('default tagline follows the business type; old food default is replaced only for booking businesses', async () => {
