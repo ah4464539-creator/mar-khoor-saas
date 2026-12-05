@@ -50,6 +50,15 @@ export function comingSoonRouter(publicDirectory, env = process.env) {
     return cached.html;
   };
 
+  // Hostinger serves .html files straight from public/ without reaching this app, so the sign-up and
+  // pricing pages also ask here (public/coming-soon-guard.js) and send visitors home while this is on.
+  router.get('/api/public/site-status', (req, res) => {
+    const key = env.COMING_SOON_PREVIEW_KEY;
+    const preview = Boolean(key) && readCookie(req, PREVIEW_COOKIE) === key;
+    res.set('Cache-Control', 'no-store');
+    res.json({ comingSoon: comingSoon(env) && !preview });
+  });
+
   router.use((req, res, next) => {
     if (!comingSoon(env) || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
     const key = env.COMING_SOON_PREVIEW_KEY;
