@@ -33,13 +33,13 @@ test('site preview is read-only, scoped to the authorized restaurant and never p
   assert.match(preview.headers.get('cache-control'),/no-store/);
   assert.match(preview.headers.get('content-security-policy'),/default-src 'none'/);
   const html=await preview.text();
-  assert.match(html,/<body class="site-template-bistro">/);
+  assert.match(html,/<body class="site-template-bistro layout-split">/);
   assert.match(html,/Coffee/);
   assert.ok(!html.includes('<script'));
   assert.match(html,/&lt;script&gt;/);
   const templates=await fetch(base+'/api/restaurants/9/site/templates',{headers:{Authorization:'Bearer '+token}});
   assert.equal(templates.status,200);
-  assert.deepEqual((await templates.json()).templates.map(x=>x.id),['classic','bistro','minimal','midnight','summit','street','cafe','desi','bakery','fresh','noir','care','resort','blush']);
+  assert.deepEqual((await templates.json()).templates.map(x=>x.id),['classic','bistro','minimal','midnight','summit','street','cafe','desi','bakery','fresh','noir']);
   assert.ok(queries.every(q=>!/INSERT|UPDATE|DELETE/i.test(q.sql)),'preview must never mutate database');
   assert.ok(queries.filter(q=>/FROM menu_items/.test(q.sql)).every(q=>Number(q.args[0])===9),'only current tenant menu can be read');
  } finally {await new Promise(resolve=>server.close(resolve))}
