@@ -89,3 +89,42 @@ export function sampleArt(category, index, palette) {
 export function sampleArtUri(category, index, palette) {
   return 'data:image/svg+xml;base64,' + Buffer.from(sampleArt(category, index, palette)).toString('base64');
 }
+
+// Wide scenes (1600x900) for full-width "cover" heroes: a whole place rather than one object.
+const WIDE = {
+  hotel: c => `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.accent2}"/><stop offset="1" stop-color="${c.bg}"/></linearGradient></defs>
+<rect width="1600" height="900" fill="url(#sky)"/><circle cx="1240" cy="210" r="90" fill="${c.accent}" opacity=".85"/>
+<path d="M0 560L260 300 420 430 640 190 860 420 1040 280 1260 470 1420 340 1600 470V900H0z" fill="${c.ink}" opacity=".35"/>
+<path d="M600 230l40-40 40 40-20 0-20-15-20 15zM990 320l50-40 50 50-25-5-25-15z" fill="${c.surface}" opacity=".9"/>
+<path d="M0 650L300 470 520 600 780 430 1040 610 1300 480 1600 640V900H0z" fill="${c.ink}" opacity=".6"/>
+<rect x="560" y="470" width="480" height="300" fill="${c.surface}"/><path d="M530 480L800 330 1070 480z" fill="${c.accent}"/>
+<g fill="${c.accent}" opacity=".9">${[0, 1, 2, 3].map(k => `<rect x="${600 + k * 110}" y="520" width="70" height="60" rx="6"/><rect x="${600 + k * 110}" y="620" width="70" height="60" rx="6"/>`).join('')}</g>
+<rect x="760" y="690" width="80" height="80" fill="${c.ink}"/>
+<path d="M0 770Q400 720 800 770T1600 760V900H0z" fill="${c.accent2}"/>
+<g fill="${c.ink}">${[120, 230, 330, 1250, 1360, 1480].map((x, i) => `<path d="M${x} ${790 - (i % 2) * 30}l45 -150 45 150z"/><path d="M${x + 15} ${720 - (i % 2) * 30}l30-110 30 110z"/>`).join('')}</g>`,
+  clinic: c => `<rect width="1600" height="900" fill="${c.bg}"/><rect y="640" width="1600" height="260" fill="${c.surface}"/><rect y="630" width="1600" height="14" fill="${c.accent2}" opacity=".5"/>
+<rect x="100" y="120" width="560" height="380" rx="16" fill="${c.accent2}" opacity=".35"/><g fill="${c.surface}" opacity=".7">${[0, 1, 2, 3, 4].map(k => `<rect x="${140 + k * 100}" y="${300 - (k % 3) * 60}" width="70" height="${200 + (k % 3) * 60}"/>`).join('')}</g>
+<rect x="100" y="120" width="560" height="380" rx="16" fill="none" stroke="${c.surface}" stroke-width="16"/><path d="M380 120v380" stroke="${c.surface}" stroke-width="10"/>
+<rect x="980" y="140" width="160" height="160" rx="36" fill="${c.accent}"/><path d="M1040 165h40v45h45v40h-45v45h-40v-45h-45v-40h45z" fill="${c.surface}"/>
+<rect x="760" y="470" width="640" height="200" rx="20" fill="${c.accent}"/><rect x="760" y="450" width="640" height="34" rx="12" fill="${c.ink}"/>
+<rect x="1180" y="370" width="150" height="90" rx="8" fill="${c.ink}"/><rect x="1240" y="460" width="30" height="20" fill="${c.ink}"/>
+<path d="M1460 640c0-120 30-200 60-260M1520 640c0-90-50-170-100-220" stroke="${c.accent2}" stroke-width="10" fill="none"/><ellipse cx="1440" cy="400" rx="60" ry="28" fill="${c.accent2}" transform="rotate(-30 1440 400)"/><ellipse cx="1530" cy="370" rx="60" ry="26" fill="${c.accent2}" transform="rotate(40 1530 370)"/><rect x="1430" y="620" width="120" height="100" rx="14" fill="${c.ink}"/>
+<g fill="${c.ink}" opacity=".85">${[180, 330, 480].map(x => `<rect x="${x}" y="640" width="110" height="26" rx="10"/><rect x="${x}" y="560" width="110" height="90" rx="20"/><rect x="${x + 10}" y="666" width="12" height="70"/><rect x="${x + 88}" y="666" width="12" height="70"/>`).join('')}</g>`,
+  salon: c => `<rect width="1600" height="900" fill="${c.bg}"/><rect y="700" width="1600" height="200" fill="${c.ink}" opacity=".85"/>
+${[0, 1, 2].map(k => { const x = 220 + k * 440; return `<rect x="${x}" y="110" width="280" height="380" rx="140" fill="${c.surface}" stroke="${c.accent}" stroke-width="14"/><g fill="${c.accent}">${[0, 1, 2, 3, 4, 5].map(i => `<circle cx="${x + 140 + 160 * Math.cos(Math.PI + i * Math.PI / 5)}" cy="${300 + 210 * Math.sin(Math.PI + i * Math.PI / 5)}" r="10"/>`).join('')}</g><rect x="${x + 20}" y="510" width="240" height="22" rx="10" fill="${c.accent2}"/><rect x="${x + 50}" y="560" width="180" height="120" rx="40" fill="${c.accent2}"/><rect x="${x + 70}" y="520" width="140" height="90" rx="34" fill="${c.accent2}" opacity=".8"/><rect x="${x + 128}" y="680" width="24" height="60" fill="${c.ink}"/><ellipse cx="${x + 140}" cy="750" rx="90" ry="14" fill="${c.surface}" opacity=".5"/>`; }).join('')}
+<g>${[0, 1, 2, 3, 4].map(i => `<rect x="${60 + i * 26}" y="${380 - (i % 2) * 30}" width="20" height="${70 + (i % 2) * 30}" rx="6" fill="${i % 2 ? c.accent : c.accent2}"/>`).join('')}</g><rect x="40" y="450" width="160" height="12" fill="${c.ink}"/>
+<path d="M1480 700c0-160 40-260 90-320M1540 700c-10-130-60-210-110-260" stroke="${c.accent2}" stroke-width="10" fill="none"/><ellipse cx="1450" cy="420" rx="60" ry="24" fill="${c.accent2}"/><ellipse cx="1560" cy="380" rx="50" ry="22" fill="${c.accent}"/>`,
+  restaurant: c => `<rect width="1600" height="900" fill="${c.bg}"/><g fill="${c.accent2}" opacity=".18">${Array.from({ length: 10 }, (_, r) => Array.from({ length: 13 }, (_, k) => `<rect x="${k * 130 + (r % 2) * 65 - 40}" y="${r * 52}" width="120" height="44" rx="4"/>`).join('')).join('')}</g>
+<rect y="640" width="1600" height="260" fill="${c.ink}" opacity=".9"/>
+${[260, 800, 1340].map(x => `<path d="M${x} 0v170" stroke="${c.ink}" stroke-width="6"/><path d="M${x - 90} 260q90-120 180 0z" fill="${c.accent}"/><ellipse cx="${x}" cy="300" rx="260" ry="80" fill="${c.accent}" opacity=".16"/>
+<rect x="${x - 190}" y="560" width="380" height="24" rx="10" fill="${c.surface}"/><rect x="${x - 170}" y="584" width="16" height="120" fill="${c.surface}"/><rect x="${x + 154}" y="584" width="16" height="120" fill="${c.surface}"/>
+<ellipse cx="${x - 60}" cy="552" rx="56" ry="12" fill="${c.surface}"/><ellipse cx="${x - 60}" cy="548" rx="34" ry="7" fill="${c.accent}"/><path d="M${x + 50} 560l-10-70h40l-10 70z" fill="${c.surface}" opacity=".85"/><path d="M${x + 110} 560v-50h20v50" fill="${c.accent2}"/>
+<rect x="${x - 270}" y="480" width="70" height="20" rx="8" fill="${c.accent2}"/><rect x="${x - 262}" y="500" width="12" height="200" fill="${c.accent2}"/><rect x="${x + 200}" y="480" width="70" height="20" rx="8" fill="${c.accent2}"/><rect x="${x + 250}" y="500" width="12" height="200" fill="${c.accent2}"/>`).join('')}`,
+};
+
+/** A wide scene of a whole place (for full-width hero backgrounds), as a data: URI. */
+export function wideSceneUri(category, palette) {
+  const c = colors(palette);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">${(WIDE[category] || WIDE.restaurant)(c)}</svg>`;
+  return 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');
+}

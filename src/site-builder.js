@@ -2,7 +2,7 @@
 //
 import { isMediaPath, isAllowedImageRef } from './media-store.js';
 import { NEW_TEMPLATES, PRESET_EXTRAS, NEW_TEMPLATE_CSS, artPaletteOf } from './site-templates.js';
-import { sampleArtUri } from './site-art.js';
+import { sampleArtUri, wideSceneUri } from './site-art.js';
 
 // Safety model: the AI (or the owner) only ever produces a small JSON config of plain text and
 // a choice from fixed lists. Pages are rendered by a fixed server-side template that escapes
@@ -86,6 +86,8 @@ const artPalette = id => (NEW_TEMPLATES[id] ? artPaletteOf(NEW_TEMPLATES[id]) : 
 const artStart = id => [...String(id)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 6;
 /** A sample picture for a template, as a data: URI (index 0 is the hero picture). */
 export const templateArt = (id, index = 0) => sampleArtUri(templateCategory(id), artStart(id) + index, artPalette(id));
+/** A wide scene of the whole place for full-width (cover) heroes. */
+export const templateScene = id => wideSceneUri(templateCategory(id), artPalette(id));
 /** Templates suggested first for a type of business (the rest stay available). */
 export function templatesFor(category) {
   const own = Object.keys(SITE_TEMPLATES).filter(id => (TEMPLATE_INFO[id]?.types || ['restaurant']).includes(category));
@@ -396,7 +398,7 @@ export function renderSitePage({ restaurant, config, items }, { assistant = '', 
   const layout = templateLayout(c.template);
   // Sample picture: only while the owner has no cover and no featured food photo, unless switched off.
   const featuredPhoto = menuVisible && items.some(item => isAllowedImageRef(item.image_url));
-  const art = c.sampleArt !== false && !c.cover && !featuredPhoto ? templateArt(c.template, 0) : '';
+  const art = c.sampleArt !== false && !c.cover && !featuredPhoto ? (layout === 'cover' ? templateScene(c.template) : templateArt(c.template, 0)) : '';
   const heroImage = c.cover || art;
   const artImg = src => '<img class="feature-photo' + (src === art ? ' sample-art' : '') + '" src="' + escapeHtml(src) + '" alt="" decoding="async">';
   const groups = new Map();

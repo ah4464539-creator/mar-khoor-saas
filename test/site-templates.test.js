@@ -84,3 +84,12 @@ test('SEO: canonical, share tags and safe schema.org JSON', () => {
   assert.doesNotMatch(head, /<\/script><script>alert/);
   assert.doesNotMatch(seoHead({ restaurant, config, siteUrl: 'javascript:alert(1)' }), /canonical|ld\+json/);
 });
+
+test('cover templates use a wide scene of the whole place until a cover photo is added', async () => {
+  const { templateScene } = await import('../src/site-builder.js');
+  const html = renderSitePage({ restaurant, config: { template: 'hotel-mountain' }, items: [] });
+  assert.ok(html.includes('class="hero-bg sample-art" src="' + templateScene('hotel-mountain') + '"'));
+  const svg = Buffer.from(templateScene('salon-barber').split(',')[1], 'base64').toString();
+  assert.match(svg, /viewBox="0 0 1600 900"/);
+  assert.doesNotMatch(svg, /<script|href=/);
+});
