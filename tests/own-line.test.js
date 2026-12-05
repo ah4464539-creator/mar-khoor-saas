@@ -107,3 +107,14 @@ test('own line on MariaDB: create on Vapi, password sealed, first call connects,
     await pool.end();
   }
 });
+
+test('own line is refused in a country where AI Calling is coming soon (Pakistan by default)', async () => {
+  const old = process.env.AI_CALLING_PAUSED_COUNTRIES; delete process.env.AI_CALLING_PAUSED_COUNTRIES;
+  try {
+    const pool = { execute: async sql => /FROM restaurants/.test(sql) ? [[{ id: 4, name: 'Urban Cafe', country_code: 'PK' }]] : [[]], query: async () => [[]] };
+    const env = { VAPI_API_KEY: 'k', VAPI_TEMPLATE_ASSISTANT_ID: 'a', DATA_ENCRYPTION_KEY: 'x'.repeat(64), AI_CALLING_PAUSED_COUNTRIES: 'PK' };
+    const result = await connectOwnLine(pool, 4, { phone_number: '+923001234567', line_type: 'sim' }, { env, fetcher: async () => { throw Error('no network'); } });
+    assert.equal(result.status, 409);
+    assert.match(result.body.error, /coming soon/);
+  } finally { if (old !== undefined) process.env.AI_CALLING_PAUSED_COUNTRIES = old; }
+});

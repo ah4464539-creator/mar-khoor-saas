@@ -1,5 +1,5 @@
 // Routes for paying Mar-Khoor plans with Stripe.
-import { freeTesting } from './launch-mode.js';
+import { freeTesting, aiCallingPausedIn, AI_CALLING_PAUSED_MESSAGE } from './launch-mode.js';
 import express from 'express';
 import { requireAuth } from './auth.js';
 import { audit, rateLimit } from './security.js';
@@ -124,6 +124,8 @@ export function billingRouter(pool, { config = billingConfig(), stripe = createS
     rateLimit({ windowMs: 60000, max: 6, name: 'billing-tools-checkout' }), async (req, res) => {
       const choice = validateToolChoice(req.body);
       if (choice.error) return res.status(400).json({ error: choice.error });
+      if (choice.value.tools.includes('calling') && aiCallingPausedIn(req.restaurant.country_code))
+        return res.status(409).json({ error: AI_CALLING_PAUSED_MESSAGE });
       // Testing: tools listed in FREE_TOOLS_FOR_TESTING are switched on without payment.
       const free = freeTestTools();
       const freeChosen = choice.value.tools.filter(key => free.has(key));

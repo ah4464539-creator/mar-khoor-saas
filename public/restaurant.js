@@ -1144,6 +1144,20 @@ function showLocalNumber() {
   if (select) { select.value = 'import'; select.dispatchEvent(new Event('change', { bubbles: true })); }
  } });
 }
+// AI Calling is "coming soon" in some countries (Pakistan for now, AI_CALLING_PAUSED_COUNTRIES on the server).
+const AI_CALLING_PAUSED_TEXT = 'AI Calling is coming soon in your country. Your website, WhatsApp AI and bookings work now.';
+function pauseAiCaller() {
+ const item = document.querySelector('.setup-item[data-kind="ai_caller"]');
+ if (!item) return;
+ const paused = setupCountry === 'PK';
+ for (const field of item.querySelectorAll('.field, #setup-local-number')) field.hidden = paused;
+ const skip = setupForm.elements.ai_caller_skip;
+ if (paused && skip) { skip.checked = true; skip.closest('label').hidden = true; }
+ let note = item.querySelector('.setup-paused');
+ if (paused && !note) { note = document.createElement('p'); note.className = 'hint setup-paused'; item.append(note); }
+ if (note) { note.hidden = !paused; note.textContent = AI_CALLING_PAUSED_TEXT; }
+ if (paused) document.querySelector('#setup-call-hint')?.setAttribute('hidden', '');
+}
 function fillConnectStep() {
  adaptCallOptions();
  const callMode = setupForm.elements.ai_caller_mode;
@@ -1156,6 +1170,7 @@ function fillConnectStep() {
   if (mode && item.mode && (mode.tagName === 'SELECT' || mode instanceof RadioNodeList)) mode.value = item.mode;
   setupForm.elements[item.kind + '_skip'].checked = item.status === 'skipped';
  }
+ pauseAiCaller();
  syncConnectStep();
  showLocalNumber();
 }
@@ -1677,10 +1692,10 @@ function renderToolCards(){
  const cycle=billingCycle();box.replaceChildren();
  for(const tool of billingData.tools){
   const label=document.createElement('label');label.className='billing-plan';
-  const input=document.createElement('input');input.type='checkbox';input.name='tool_buy';input.value=tool.key;input.checked=chosen.has(tool.key);input.disabled=owned.has(tool.key);
+  const input=document.createElement('input');input.type='checkbox';input.name='tool_buy';input.value=tool.key;input.checked=chosen.has(tool.key)&&!tool.paused;input.disabled=owned.has(tool.key)||Boolean(tool.paused);
   const name=document.createElement('strong');name.textContent=tool.name;
-  const price=document.createElement('span');price.className='billing-price';price.textContent=tool.free_test?'Free while testing':billingMoney(tool.price_minor[cycle],tool.currency)+(cycle==='yearly'?' / year':' / month')+(tool.key==='calling'?' + number':'');
-  const inc=document.createElement('small');inc.className='muted';inc.textContent=tool.includes;
+  const price=document.createElement('span');price.className='billing-price';price.textContent=tool.paused?'Coming soon in your country':tool.free_test?'Free while testing':billingMoney(tool.price_minor[cycle],tool.currency)+(cycle==='yearly'?' / year':' / month')+(tool.key==='calling'?' + number':'');
+  const inc=document.createElement('small');inc.className='muted';inc.textContent=tool.paused?tool.paused_message:tool.includes;
   label.append(input,name,price,inc);
   if(owned.has(tool.key)){const tag=document.createElement('span');tag.className='tag tag-ok';tag.textContent='Active';label.append(tag)}
   box.append(label);

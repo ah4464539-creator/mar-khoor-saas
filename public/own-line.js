@@ -45,7 +45,10 @@
   function render(data) {
     const card = $('own-line-card');
     if (!card) return;
-    card.hidden = !data.available && !data.line;
+    card.hidden = !data.available && !data.line && !data.paused;
+    // AI Calling "coming soon" in this country (Pakistan for now): show why, hide the form.
+    $('own-line-form').hidden = Boolean(data.paused);
+    if (data.paused) { $('own-line-note').textContent = data.paused_message; $('own-line-details').replaceChildren(); return; }
     const select = $('own-line-type');
     if (!select.options.length) for (const [value, label] of Object.entries(data.line_types || {})) { const o = el('option', null, label); o.value = value; select.append(o); }
     const box = $('own-line-details');

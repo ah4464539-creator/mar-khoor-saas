@@ -6,6 +6,7 @@ import { normalizePhone } from './order-fulfillment.js';
 import { numberSalesEnabled, NUMBER_SALES_OFF_MESSAGE } from './number-sales.js';
 import { LOCAL_UNAVAILABLE_MESSAGE, ensureLocalNumbersTable } from './local-numbers.js';
 import { ensureOwnLineTable, getOwnLine } from './own-line.js';
+import { aiCallingPausedIn, AI_CALLING_PAUSED_MESSAGE } from './launch-mode.js';
 
 export const KINDS = Object.freeze(['whatsapp', 'ai_caller', 'website']);
 export const MODES = Object.freeze({
@@ -135,6 +136,8 @@ async function localRequest(pool, restaurantId) {
 }
 
 async function connectAiCaller(pool, restaurantId, entry, deps) {
+  const [countries] = await pool.execute('SELECT country_code FROM restaurants WHERE id=? LIMIT 1', [restaurantId]);
+  if ((deps.aiCallingPausedIn ?? aiCallingPausedIn)(countries[0]?.country_code)) return { status: 'pending', detail: AI_CALLING_PAUSED_MESSAGE };
   if (entry.mode === 'import') return ownLineStatus(pool, restaurantId, entry, deps);
   let number = await activeVoiceNumber(pool, restaurantId);
   if (!number && entry.mode === 'forward' && deps.assignVoiceNumber) {
