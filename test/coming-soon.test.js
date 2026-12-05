@@ -65,3 +65,20 @@ test('preview key shows the full site in that browser', async () => {
     assert.equal((await fetch(base + '/register.html', { redirect: 'manual', headers: { cookie: 'mk_preview=wrong' } })).status, 302);
   });
 });
+
+test('site-status tells static pages whether to send visitors home', async () => {
+  await serve(appWith({ COMING_SOON_PREVIEW_KEY: 'k1' }), async base => {
+    assert.deepEqual(await (await fetch(base + '/api/public/site-status')).json(), { comingSoon: true });
+    assert.deepEqual(await (await fetch(base + '/api/public/site-status', { headers: { cookie: 'mk_preview=k1' } })).json(), { comingSoon: false });
+  });
+  await serve(appWith({ SITE_LAUNCHED: '1' }), async base => {
+    assert.deepEqual(await (await fetch(base + '/api/public/site-status')).json(), { comingSoon: false });
+  });
+});
+
+test('sign-up and pricing pages load the guard', async () => {
+  const fs = await import('node:fs');
+  for (const page of ['register.html', 'build-plan.html']) {
+    assert.match(fs.readFileSync(path.resolve(publicDirectory, page), 'utf8'), /coming-soon-guard\.js/);
+  }
+});
