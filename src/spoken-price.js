@@ -35,4 +35,4 @@ export function spokenMenu(items, currency) {
   return (items || []).map(({ price_minor, ...rest }) => ({ ...rest, price: major(price_minor), price_text: priceText(price_minor, currency) }));
 }
 
-export const PRICE_NOTE = 'Prices are the real amounts. Say each price as the number followed by the currency name, as in price_text ("420 rupees"); in Urdu or Hindi say rupay / rupaya, never a code like PKR, INR or USD. Never multiply or divide prices.';
+export const PRICE_NOTE = 'Prices are the real amounts. Say each price as the number followed by the currency name in the language of the customer, as in price_text ("420 rupees"; in Urdu or Hindi "420 rupay", in Arabic "420 rupiya"), never a code like PKR, INR or USD. Never multiply or divide prices.';
