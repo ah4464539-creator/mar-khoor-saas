@@ -20,7 +20,7 @@ test('voice menu requires secret and uses server-side assistant mapping',async()
   const response=await fetch(url,{headers:{'x-markhoor-tool-secret':'test-tool-secret'}});
   assert.equal(response.status,200);
   const data=await response.json();
-  assert.equal(data.restaurant.name,'Cafe');assert.equal(data.items[0].price_minor,200);
+  assert.equal(data.restaurant.name,'Cafe');assert.equal(data.items[0].price,2);assert.equal(data.items[0].price_text,'PKR 2');assert.equal('price_minor' in data.items[0],false);
   assert.deepEqual(queries[0].args,['assistant-123']);
   assert.deepEqual(queries[1].args,[7]);
  }finally{

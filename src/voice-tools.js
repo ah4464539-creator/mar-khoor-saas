@@ -1,3 +1,4 @@
+import { spokenMenu, PRICE_NOTE } from './spoken-price.js';
 import express from 'express';
 import crypto from 'node:crypto';
 import { notifyNewOrder } from './web-push.js';
@@ -27,7 +28,7 @@ export function voiceToolsRouter(pool){
    if(!restaurants.length)return res.status(404).json({error:'Assistant not mapped'});
    const restaurant=restaurants[0];
    const [items]=await pool.execute('SELECT id,name,description,price_minor FROM menu_items WHERE restaurant_id=? AND active=1 ORDER BY id',[restaurant.id]);
-   res.json({restaurant:{name:restaurant.name,currency:restaurant.currency,locale:restaurant.locale},items});
+   res.json({restaurant:{name:restaurant.name,currency:restaurant.currency,locale:restaurant.locale},price_note:PRICE_NOTE,items:spokenMenu(items,restaurant.currency)});
   }catch{res.status(503).json({error:'Voice menu unavailable'});}
  });
 
@@ -72,7 +73,7 @@ export function createVoiceOrderHandler(pool){
    for(const item of menu)await connection.execute('INSERT INTO order_items(order_id,menu_item_id,name_snapshot,quantity,unit_price_minor) VALUES (?,?,?,?,?)',[order.insertId,item.id,item.name,quantities.get(item.id),item.price_minor]);
    await connection.execute('UPDATE voice_order_requests SET order_id=? WHERE assistant_id=? AND call_id=?',[order.insertId,assistantId,call_id]);
    await connection.commit();
-   res.status(201).json({order_id:order.insertId,status:'pending',total_minor:total});
+   res.status(201).json({order_id:order.insertId,status:'pending',total_minor:total,total:total/100});
    notifyNewOrder(pool,{restaurantId,orderId:order.insertId,totalMinor:total,source:'Phone call'});
   }catch{if(connection)await connection.rollback().catch(()=>{});res.status(503).json({error:'Voice order unavailable'});}
   finally{connection?.release();}

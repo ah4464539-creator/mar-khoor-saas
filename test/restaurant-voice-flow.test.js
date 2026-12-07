@@ -52,7 +52,7 @@ function createHarness() {
  },addEventListener:()=>{},navigator:{},fetch,crypto,
  AbortController,RTCPeerConnection:class{},MediaStream:class{},
  Intl,Map,Date,Number,Promise,String,JSON,Array,Error,
- clearTimeout:()=>{},setTimeout:(fn)=>{timer=fn;return 1;},
+ clearTimeout:()=>{},setTimeout:(fn,ms)=>{if(ms===250)return setTimeout(fn,ms);timer=fn;return 1;},
  URL:{revokeObjectURL:()=>{}},speechSynthesis:{},
  };
  sandbox.globalThis=sandbox;
@@ -96,6 +96,19 @@ test('realtime voice order needs draft, explicit customer confirmation, backend 
  assert.equal(h.elements.get('#voice-status').textContent,'Order submitted. Live conversation ended.');
  assert.equal(h.elements.get('#start-voice').disabled,false);
 });
+test('a short haan whose transcript arrives just after submit_order still places the order, and prices reach the AI as real amounts',async()=>{
+ const h=createHarness();
+ const draft=await h.voice.prepareOrder(h.current,{customer_name:'Guest',items:[{menu_item_id:5,quantity:1}]});
+ assert.equal(draft.total,420);
+ assert.equal(draft.items[0].unit_price,420);
+ assert.equal('total_minor' in draft,false);
+ assert.equal(JSON.stringify(draft).includes('42000'),false);
+ const pending=h.voice.submitOrder(h.current,{confirmed:true});
+ setTimeout(()=>h.voice.handleRealtime(h.current,{type:'conversation.item.input_audio_transcription.completed',item_id:'u2',transcript:'ہاں۔'}),300);
+ const placed=await pending;
+ assert.equal(placed.order_id,123);
+ assert.equal(h.posts(),1);
+});
 test('voice ordering blocks nonexistent items, unsafe quantities and ambiguous confirmation',async()=>{
  const h=createHarness();
  await assert.rejects(()=>h.voice.prepareOrder(h.current,{customer_name:'A',
@@ -106,5 +119,10 @@ test('voice ordering blocks nonexistent items, unsafe quantities and ambiguous c
  assert.equal(h.voice.explicitYes('nahin'),false);
  assert.equal(h.voice.explicitYes('haan'),true);
  assert.equal(h.voice.explicitYes('haan nahi'),false);
+ assert.equal(h.voice.explicitYes('ہاں۔'),true);
+ assert.equal(h.voice.explicitYes('Haan ji.'),true);
+ assert.equal(h.voice.explicitYes('theek hai'),true);
+ assert.equal(h.voice.explicitYes('Yes.'),true);
+ assert.equal(h.voice.explicitYes('nahi theek nahi'),false);
  assert.equal(h.posts(),0);
 });

@@ -86,9 +86,9 @@ function updateMessage(current, role, itemId, text, append = false) {
 }
 function explicitYes(text) {
   if (typeof text !== 'string') return false;
-  const clean = text.normalize('NFKC').trim().toLowerCase().replace(/[.!?,"'।]+$/gu, '').trim();
+  const clean = text.normalize('NFKC').trim().toLowerCase().replace(/[.!?,"'।۔؟،]+$/gu, '').trim();
   if (/\b(no|not|don't|dont|cancel|nahi|nahin|mat karo|stop|change|modify)\b/i.test(clean) || /(?:नहीं|नही|मत|रद्द|बदल)/u.test(clean)) return false;
-  return /^(?:yes|yeah|yep|haan|han|ji|confirm|confirmed|ok|okay|theek hai|bilkul|go ahead|kar do|kardo|place order|submit order)(?:\b|$)/i.test(clean) ||
+  return /^(?:yes|yeah|yep|yup|sure|haan|haa|han|hanji|haanji|ji|jee|g|confirm|confirmed|ok|okay|theek hai|thik hai|theek|sahi hai|done|bilkul|go ahead|kar do|kardo|place order|submit order)(?:\b|$)/i.test(clean) ||
     /(?:\b(?:confirm|confirmed|place|submit|kardo|kar do|haan|han|yes|bilkul)\b|(?:हाँ|हां|जी|पक्का|कन्फर्म|कर दो|भेज दो|ठीक है)|(?:ہاں|جی|کنفرم|کر دو|ٹھیک ہے))/iu.test(clean);
 }
 async function verifiedMenu(current) {
@@ -132,11 +132,17 @@ async function prepareOrder(current, args) {
     items.map(item => item.quantity+' × '+item.name+' — '+money.format(item.unit_price_minor*item.quantity/100)).join('\n') +
     '\nTotal: '+money.format(total/100)+'. Please explicitly confirm to place this order.';
   window.MarKhoorAssistant?.showNotice(summary);
-  return {status:'draft',customer_name:name,items,total_minor:total,currency:menu.restaurant.currency,
-    message:'Ask the customer to explicitly confirm before calling submit_order.'};
+  // The AI gets real amounts only (420, not the stored 42000), so it never says a ×100 price.
+  return {status:'draft',customer_name:name,currency:menu.restaurant.currency,
+    items:items.map(item => ({name:item.name,quantity:item.quantity,unit_price:item.unit_price_minor/100,line_total:item.unit_price_minor*item.quantity/100})),
+    total:total/100,total_text:money.format(total/100),
+    message:'Read the items and the total_text to the customer and ask them to confirm. A short yes (haan, ji, theek hai, yes, ok) is enough.'};
 }
 async function submitOrder(current, args) {
   if (!current.draft || args.confirmed !== true) throw Error('No confirmed draft');
+  // The model can call submit_order before the transcript of a short "haan" arrives: wait for it briefly.
+  for (let waited = 0; !current.confirmedSinceDraft && waited < 4000 && call === current; waited += 250)
+    await new Promise(resolve => setTimeout(resolve, 250));
   if (!current.confirmedSinceDraft || Date.now() - current.draftAt > 180000) throw Error('Please ask the customer to explicitly confirm the current order');
   if (current.submitResult) return current.submitResult;
   if (current.submitting) throw Error('Order submission already in progress');
