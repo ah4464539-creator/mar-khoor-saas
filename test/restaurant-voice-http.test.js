@@ -46,6 +46,10 @@ test('voice SDP session uses current restaurant menu and returns WebRTC SDP answ
     assert.equal(session.type, 'realtime');
     assert.match(session.instructions, /Urban Cafe|Cappuccino/);
     assert.equal(session.audio.input.transcription.model,'gpt-4o-mini-transcribe');
+    assert.deepEqual(session.audio.input.noise_reduction,{type:'near_field'});
+    assert.equal(session.audio.input.turn_detection.type,'server_vad');
+    assert.ok(session.audio.input.turn_detection.threshold>=0.7);
+    assert.match(session.instructions,/Ignore background sounds/);
     assert.deepEqual(session.tools.map(tool=>tool.name),['prepare_order','submit_order']);
     assert.equal(session.tools[0].type,'function');
     assert.doesNotMatch(session.instructions, /Legacy Cafe/);

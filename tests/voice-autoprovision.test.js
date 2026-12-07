@@ -171,7 +171,7 @@ test('numbers waiting on documents finish later through the retry job', async ()
 
 test('assistant copy drops read-only fields and tags the restaurant', () => {
   const copy = assistantCopy({ id: 'a', orgId: 'o', createdAt: 'c', updatedAt: 'u', isServerUrlSecretSet: true, model: { m: 1 }, metadata: { keep: 'yes' } }, { name: 'MarKhoor 7 A very long restaurant name that goes on', restaurantId: 7 });
-  assert.deepEqual(Object.keys(copy).sort(), ['metadata', 'model', 'name']);
+  assert.deepEqual(Object.keys(copy).sort(), ['backgroundSpeechDenoisingPlan', 'metadata', 'model', 'name', 'stopSpeakingPlan']);
   assert.equal(copy.name.length, 40);
   assert.deepEqual(copy.metadata, { keep: 'yes', markhoorRestaurantId: '7' });
 });
