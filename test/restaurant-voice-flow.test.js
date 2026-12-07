@@ -69,7 +69,7 @@ function createHarness() {
 }
 test('realtime voice order needs draft, explicit customer confirmation, backend receipt and final goodbye',async()=>{
  const h=createHarness();
- const order={customer_name:'Guest',items:[{menu_item_id:5,quantity:1},{menu_item_id:6,quantity:1}]};
+ const order={customer_name:'Guest',order_type:'delivery',customer_phone:'0300 1234567',delivery_address:'House 12, Street 4, F-7, Islamabad',items:[{menu_item_id:5,quantity:1},{menu_item_id:6,quantity:1}]};
  await h.voice.prepareOrder(h.current,order);
  assert.equal(h.current.draft.total_minor,91000);
  assert.equal(h.posts(),0);
@@ -84,6 +84,10 @@ test('realtime voice order needs draft, explicit customer confirmation, backend 
  assert.equal(h.posts(),1);
  assert.equal(h.sentOrders[0].client_request_id,h.current.requestId);
  assert.deepEqual([...h.sentOrders[0].items].map(i=>i.menu_item_id),[5,6]);
+ assert.equal(h.sentOrders[0].order_type,'delivery');
+ assert.equal(h.sentOrders[0].payment_method,'cod');
+ assert.equal(h.sentOrders[0].customer_phone,'03001234567');
+ assert.equal(h.sentOrders[0].delivery_address,'House 12, Street 4, F-7, Islamabad');
  assert.equal(h.orderCards.length,1);
  assert.equal(h.orderCards[0].tracking_token,'a'.repeat(48));
  assert.ok(h.notices.some(s=>/pending acceptance/.test(s)));
@@ -98,7 +102,10 @@ test('realtime voice order needs draft, explicit customer confirmation, backend 
 });
 test('a short haan whose transcript arrives just after submit_order still places the order, and prices reach the AI as real amounts',async()=>{
  const h=createHarness();
- const draft=await h.voice.prepareOrder(h.current,{customer_name:'Guest',items:[{menu_item_id:5,quantity:1}]});
+ const draft=await h.voice.prepareOrder(h.current,{customer_name:'Guest',order_type:'pickup',customer_phone:'+923001234567',items:[{menu_item_id:5,quantity:1}]});
+ assert.equal(draft.total_text,'420 rupees');
+ assert.equal(draft.delivery_address,null);
+ assert.equal(h.current.draft.payment_method,'cash_pickup');
  assert.equal(draft.total,420);
  assert.equal(draft.items[0].unit_price,420);
  assert.equal('total_minor' in draft,false);
@@ -109,11 +116,24 @@ test('a short haan whose transcript arrives just after submit_order still places
  assert.equal(placed.order_id,123);
  assert.equal(h.posts(),1);
 });
+test('voice order asks for delivery or pickup, a phone number and a full address before the draft',async()=>{
+ const h=createHarness();
+ const base={customer_name:'A',items:[{menu_item_id:5,quantity:1}]};
+ await assert.rejects(()=>h.voice.prepareOrder(h.current,base),/delivery or pickup/);
+ await assert.rejects(()=>h.voice.prepareOrder(h.current,{...base,order_type:'delivery'}),/phone number/);
+ await assert.rejects(()=>h.voice.prepareOrder(h.current,{...base,order_type:'delivery',customer_phone:'12'}),/phone number/);
+ await assert.rejects(()=>h.voice.prepareOrder(h.current,{...base,order_type:'delivery',customer_phone:'03001234567'}),/full delivery address/);
+ await assert.rejects(()=>h.voice.prepareOrder(h.current,{...base,order_type:'delivery',customer_phone:'03001234567',delivery_address:'abc'}),/full delivery address/);
+ const ok=await h.voice.prepareOrder(h.current,{...base,order_type:'delivery',customer_phone:'03001234567',delivery_address:'Flat 3, Blue Area, Islamabad'});
+ assert.equal(ok.status,'draft');
+ assert.ok(h.notices.some(n=>/Delivery to: Flat 3, Blue Area/.test(n)&&/cash on delivery/.test(n)));
+ assert.equal(h.posts(),0);
+});
 test('voice ordering blocks nonexistent items, unsafe quantities and ambiguous confirmation',async()=>{
  const h=createHarness();
- await assert.rejects(()=>h.voice.prepareOrder(h.current,{customer_name:'A',
+ await assert.rejects(()=>h.voice.prepareOrder(h.current,{customer_name:'A',order_type:'pickup',customer_phone:'03001234567',
   items:[{menu_item_id:99,quantity:1}]}),/Invalid menu selection/);
- await assert.rejects(()=>h.voice.prepareOrder(h.current,{customer_name:'A',
+ await assert.rejects(()=>h.voice.prepareOrder(h.current,{customer_name:'A',order_type:'pickup',customer_phone:'03001234567',
   items:[{menu_item_id:5,quantity:100}]}),/Invalid menu selection/);
  assert.equal(h.voice.explicitYes('no'),false);
  assert.equal(h.voice.explicitYes('nahin'),false);

@@ -105,6 +105,14 @@ async function prepareOrder(current, args) {
   const name = typeof args.customer_name === 'string' ? args.customer_name.trim() : '';
   if (!name || name.length > 160 || !Array.isArray(args.items) ||
       args.items.length < 1 || args.items.length > 30) throw Error('Ask for the customer name and valid menu items');
+  // Delivery or pickup, a phone number, and for delivery a full address (same rules as the checkout page).
+  const orderType = args.order_type === 'delivery' || args.order_type === 'pickup' ? args.order_type : '';
+  if (!orderType) throw Error('Ask whether the order is for delivery or pickup');
+  const phone = typeof args.customer_phone === 'string' ? args.customer_phone.replace(/[^\d+]/g,'') : '';
+  const phoneDigits = phone.replace(/\D/g,'').length;
+  if (!/^\+?\d+$/.test(phone) || phoneDigits < 7 || phoneDigits > 15) throw Error('Ask for a valid phone number and repeat the digits back');
+  const address = orderType === 'delivery' && typeof args.delivery_address === 'string' ? args.delivery_address.trim().slice(0,500) : '';
+  if (orderType === 'delivery' && address.length < 5) throw Error('Ask for the full delivery address: house or flat number, street, area and city');
   const menuById = new Map(menu.items.map(item => [Number(item.id),item]));
   const quantities = new Map();
   for (const item of args.items) {
@@ -121,22 +129,32 @@ async function prepareOrder(current, args) {
     return {menu_item_id:id,quantity,name:item.name,unit_price_minor:Number(item.price_minor)};
   });
   if (!Number.isSafeInteger(total) || total > 1000000000) throw Error('Order amount invalid');
-  current.draft = {customer_name:name,items:items.map(({menu_item_id,quantity})=>({menu_item_id,quantity})),total_minor:total};
+  current.draft = {customer_name:name,items:items.map(({menu_item_id,quantity})=>({menu_item_id,quantity})),total_minor:total,
+    order_type:orderType,payment_method:orderType === 'delivery' ? 'cod' : 'cash_pickup',customer_phone:phone,delivery_address:address};
   // Repeated identical drafts must not erase a confirmation already given.
   const signature = JSON.stringify(current.draft);
   if (signature !== current.draftSignature) current.confirmedSinceDraft = false;
   current.draftSignature = signature;
   current.draftAt = Date.now();
   const money = new Intl.NumberFormat(undefined,{style:'currency',currency:menu.restaurant.currency});
+  // What the AI says: "420 rupees", never "PKR 420".
+  const WORDS = {PKR:['rupee','rupees'],INR:['rupee','rupees'],LKR:['rupee','rupees'],NPR:['rupee','rupees'],USD:['dollar','dollars'],EUR:['euro','euros'],GBP:['pound','pounds'],AED:['dirham','dirhams'],SAR:['riyal','riyals'],QAR:['riyal','riyals']};
+  const spoken = amount => {
+    const words = WORDS[String(menu.restaurant.currency || '').toUpperCase()];
+    return amount.toLocaleString('en-US',{maximumFractionDigits:2})+' '+(words ? words[amount === 1 ? 0 : 1] : menu.restaurant.currency);
+  };
   const summary = 'Draft order (not yet submitted):\n' +
     items.map(item => item.quantity+' × '+item.name+' — '+money.format(item.unit_price_minor*item.quantity/100)).join('\n') +
-    '\nTotal: '+money.format(total/100)+'. Please explicitly confirm to place this order.';
+    '\nTotal: '+money.format(total/100) +
+    '\n'+(orderType === 'delivery' ? 'Delivery to: '+address : 'Pickup from the restaurant')+'\nPhone: '+phone +
+    '\nPayment: cash '+(orderType === 'delivery' ? 'on delivery' : 'at pickup')+'. Please explicitly confirm to place this order.';
   window.MarKhoorAssistant?.showNotice(summary);
   // The AI gets real amounts only (420, not the stored 42000), so it never says a ×100 price.
   return {status:'draft',customer_name:name,currency:menu.restaurant.currency,
     items:items.map(item => ({name:item.name,quantity:item.quantity,unit_price:item.unit_price_minor/100,line_total:item.unit_price_minor*item.quantity/100})),
-    total:total/100,total_text:money.format(total/100),
-    message:'Read the items and the total_text to the customer and ask them to confirm. A short yes (haan, ji, theek hai, yes, ok) is enough.'};
+    total:total/100,total_text:spoken(total/100),order_type:orderType,customer_phone:phone,
+    delivery_address:address || null,payment:orderType === 'delivery' ? 'cash on delivery' : 'cash at pickup',
+    message:'Read the items, total_text, delivery or pickup, phone and address to the customer and ask them to confirm. A short yes (haan, ji, theek hai, yes, ok) is enough.'};
 }
 async function submitOrder(current, args) {
   if (!current.draft || args.confirmed !== true) throw Error('No confirmed draft');
