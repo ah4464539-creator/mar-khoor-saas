@@ -27,6 +27,7 @@ import { paymentsRouter, paymentsWebhookRouter } from './payments/routes.js';
 import { i18nRouter } from './i18n.js';
 import { ensureFemaleVoices, ensureSpeechRules } from './vapi-voice.js';
 import { ensureNoiseFilter } from './noise-filter.js';
+import { ensureLanguageRule } from './language-rule.js';
 import { callingDiagnostics } from './whatsapp-calling.js';
 import { mediaRouter } from './media.js';
 import { menuImportRouter } from './menu-import-routes.js';
@@ -173,7 +174,8 @@ app.listen(port, () => {
   startRetentionWorker(pool);
   ensureFemaleVoices(pool).then(result => console.log('AI Caller voice:', JSON.stringify(result))).catch(error => console.warn('AI Caller voice update skipped:', error.message))
    .then(() => ensureSpeechRules(pool)).then(result => console.log('AI Caller speech rules:', JSON.stringify(result))).catch(error => console.warn('AI Caller speech rules skipped:', error.message))
-   .then(() => ensureNoiseFilter(pool)).then(result => console.log('AI Caller noise filter:', JSON.stringify(result))).catch(error => console.warn('AI Caller noise filter skipped:', error.message));
+   .then(() => ensureNoiseFilter(pool)).then(result => console.log('AI Caller noise filter:', JSON.stringify(result))).catch(error => console.warn('AI Caller noise filter skipped:', error.message))
+   .then(() => ensureLanguageRule(pool)).then(result => console.log('AI Caller language rule:', JSON.stringify(result))).catch(error => console.warn('AI Caller language rule skipped:', error.message));
   startDomainWorker(pool, hostinger);
   // WhatsApp calling pilot: log what Vapi saw (at start, then every 5 minutes while a pilot is on).
   let lastCallingLog = '';

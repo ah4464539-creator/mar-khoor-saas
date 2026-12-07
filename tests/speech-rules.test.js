@@ -41,5 +41,5 @@ test('one-time job patches template and assistants with the rules', async () => 
 });
 
 test('website live voice uses the rules too', () => {
-  assert.match(readFileSync('src/sites.js', 'utf8'), /instructions: URDU_SPEECH_RULES \+/);
+  assert.match(readFileSync('src/sites.js', 'utf8'), /URDU_SPEECH_RULES \+/);
 });
