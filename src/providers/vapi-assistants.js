@@ -1,3 +1,4 @@
+import { VAPI_NOISE_SETTINGS } from '../noise-filter.js';
 import { withSpeechRules } from '../speech-rules.js';
 // Creates a restaurant's own Vapi assistant by copying a template assistant
 // (GET/POST https://api.vapi.ai/assistant). The template holds the model, voice, transcriber
@@ -39,6 +40,7 @@ export function assistantCopy(template, { name, restaurantId, restaurantName = '
   const safeName = String(restaurantName).replace(/[\u0000-\u001f]/g, ' ').slice(0, 160);
   for (const [key, value] of Object.entries(template || {})) if (!READ_ONLY.has(key)) copy[key] = safeName ? fillName(value, safeName) : value;
   if (voice) copy.voice = voice;
+  Object.assign(copy, structuredClone(VAPI_NOISE_SETTINGS));
   if (copy.model) copy.model = withSpeechRules(copy.model);
   copy.name = String(name).slice(0, 40);
   copy.metadata = { ...(template?.metadata && typeof template.metadata === 'object' ? template.metadata : {}), markhoorRestaurantId: String(restaurantId) };
