@@ -51,6 +51,9 @@ test('voice SDP session uses current restaurant menu and returns WebRTC SDP answ
     assert.ok(session.audio.input.turn_detection.threshold>=0.7);
     assert.match(session.instructions,/Ignore background sounds/);
     assert.deepEqual(session.tools.map(tool=>tool.name),['prepare_order','submit_order']);
+    assert.deepEqual(session.tools[0].parameters.required,['customer_name','order_type','customer_phone','items']);
+    assert.match(session.instructions,/full address/);
+    assert.doesNotMatch(session.instructions,/price_minor/);
     assert.equal(session.tools[0].type,'function');
     assert.doesNotMatch(session.instructions, /Legacy Cafe/);
     return { ok: true, text: async () => 'v=0\r\na=answer\r\n' };
