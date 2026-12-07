@@ -25,7 +25,7 @@ test('confirmed voice order is saved once and duplicate call returns same order'
  const send=(confirmed=true)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-markhoor-tool-secret':'voice-test-secret'},body:JSON.stringify({call_id:'call-123',customer_name:'Customer',confirmed,items:[{menu_item_id:3,quantity:2}]})});
  try{
   const invalid=await send(false);assert.equal(invalid.status,400);
-  const first=await send();assert.equal(first.status,201);assert.deepEqual(await first.json(),{order_id:55,status:'pending',total_minor:500});
+  const first=await send();assert.equal(first.status,201);assert.deepEqual(await first.json(),{order_id:55,status:'pending',total_minor:500,total:5});
   const duplicate=await send();assert.equal(duplicate.status,200);assert.deepEqual(await duplicate.json(),{order_id:55,status:'already_received'});
   assert.equal(commits,1);
  }finally{await new Promise(r=>server.close(r));if(old===undefined)delete process.env.VAPI_TOOL_SECRET;else process.env.VAPI_TOOL_SECRET=old}

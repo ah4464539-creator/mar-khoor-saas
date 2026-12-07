@@ -24,7 +24,8 @@ test('Vapi tool adapter rejects unauthorized calls and returns mapped menu',asyn
   assert.equal(response.status,200);
   const result=await response.json();
   assert.equal(result.results[0].toolCallId,'tool-1');
-  assert.equal(JSON.parse(result.results[0].result).items[0].price_minor,250);
+  const menu=JSON.parse(result.results[0].result);
+  assert.equal(menu.items[0].price,2.5);assert.equal(menu.items[0].price_text,'PKR 2.50');assert.equal('price_minor' in menu.items[0],false);assert.match(menu.price_note,/Never multiply/);
   assert.deepEqual(queries[0].args,['assistant-123']);
   assert.deepEqual(queries[1].args,[17]);
   const duplicate={message:{assistant:{id:'assistant-123'},toolCallList:[{id:'same',function:{name:'get_menu'}},{id:'same',function:{name:'get_menu'}}]}};

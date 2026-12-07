@@ -25,7 +25,7 @@ test('Vapi place_order writes once and retries return same order',async()=>{
  const payload={message:{assistant:{id:'assistant-1'},call:{id:'call-88'},toolCallList:[{id:'tool-1',function:{name:'place_order',arguments:{customer_name:'Customer',confirmed:true,items:[{menu_item_id:5,quantity:2}]}}}]}};
  const send=()=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-markhoor-tool-secret':'adapter-order-secret'},body:JSON.stringify(payload)});
  try{
-  const first=await send();assert.equal(first.status,200);assert.deepEqual(JSON.parse((await first.json()).results[0].result),{order_id:88,status:'pending',total_minor:1000});
+  const first=await send();assert.equal(first.status,200);assert.deepEqual(JSON.parse((await first.json()).results[0].result),{order_id:88,status:'pending',total:10});
   const second=await send();assert.equal(second.status,200);assert.deepEqual(JSON.parse((await second.json()).results[0].result),{order_id:88,status:'already_received'});
   assert.equal(commits,1);
   payload.message.toolCallList[0].function.arguments.confirmed=false;

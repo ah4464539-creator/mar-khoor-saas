@@ -1,3 +1,4 @@
+import { spokenMenu, PRICE_NOTE } from './spoken-price.js';
 // Runs Vapi tool calls (function tools) for one call. Shared by the dedicated tool URL
 // (/integrations/vapi/tools) and the main Vapi webhook (`tool-calls` server messages), so an
 // assistant can point every tool at either URL.
@@ -27,7 +28,7 @@ async function getMenu(pool, assistantId) {
   if (!mapped.length) return { error: 'Assistant not mapped' };
   const restaurant = mapped[0];
   const [items] = await pool.execute('SELECT id,name,description,price_minor FROM menu_items WHERE restaurant_id=? AND active=1 ORDER BY id', [restaurant.id]);
-  return { restaurant: { name: restaurant.name, currency: restaurant.currency, locale: restaurant.locale }, items };
+  return { restaurant: { name: restaurant.name, currency: restaurant.currency, locale: restaurant.locale }, price_note: PRICE_NOTE, items: spokenMenu(items, restaurant.currency) };
 }
 
 async function placeOrder(pool, assistantId, message, args) {
@@ -39,7 +40,9 @@ async function placeOrder(pool, assistantId, message, args) {
     const mockRes = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(body) { resolve({ status: this.statusCode, body }); return this; } };
     Promise.resolve(createVoiceOrderHandler(pool)({ params: { assistantId }, body: payload }, mockRes)).catch(() => resolve({ status: 503, body: { error: 'Order unavailable' } }));
   });
-  return response.body;
+  // The AI is told the real total (10), never the stored ×100 number (1000).
+  const { total_minor, ...rest } = response.body || {};
+  return total_minor == null ? rest : { ...rest, total: total_minor / 100 };
 }
 
 /**
