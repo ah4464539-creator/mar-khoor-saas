@@ -13,6 +13,7 @@
 //                request whose provider cost has not gone up.
 // No express import: testable with mock pools.
 import { randomUUID } from 'node:crypto';
+import { log } from './observability.js';
 import { searchNumbers, listRequirements, createAddress, uploadDocument, createRequirementGroup, getRequirementGroup } from './providers/telnyx.js';
 import { numberSalesEnabled, NUMBER_SALES_OFF_MESSAGE } from './number-sales.js';
 import { getUsdRates } from './fx-rates.js';
@@ -69,7 +70,19 @@ export function localNumberDeps(env = process.env) {
     now: () => Date.now(),
     maxMonthlyUsd: cap(env.TELNYX_MAX_MONTHLY_USD, 50),
     maxUpfrontUsd: cap(env.TELNYX_MAX_UPFRONT_USD, 50),
+    logger: log,
   };
+}
+
+// Telnyx's own reason (status + detail, never the key) so a failed quote can be diagnosed from the logs.
+export function logTelnyxFailure(deps, step, country, error) {
+  try {
+    deps?.logger?.warn?.('telnyx_quote_failed', {
+      step, country,
+      provider_status: Number.isInteger(error?.providerStatus) ? error.providerStatus : null,
+      detail: String(error?.message ?? error ?? 'unknown').slice(0, 200),
+    });
+  } catch { /* logging never breaks the quote */ }
 }
 
 const parse = text => { try { const v = JSON.parse(text || 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; } };
@@ -176,12 +189,18 @@ export async function quoteLocalNumber(pool, restaurantId, deps = localNumberDep
       choice = pickLocal(found.filter(item => item.country_code === country), deps);
       if (choice) break;
     }
-  } catch { return { status: 502, body: { error: 'Could not check local numbers right now. Try again in a minute.' } }; }
+  } catch (error) {
+    logTelnyxFailure(deps, 'search', country, error);
+    return { status: 502, body: { error: 'Could not check local numbers right now. Try again in a minute.' } };
+  }
   if (!choice) return markUnavailable(pool, restaurant, 'No local number with voice in ' + country + '.').catch(() => ({ status: 503, body: { error: 'Database unavailable' } }));
 
   let requirements;
   try { requirements = await listRequirements({ apiKey: deps.telnyxKey, country, type: choice.phone_number_type, fetcher: deps.fetcher }); }
-  catch { return { status: 502, body: { error: 'Could not check which documents ' + country + ' needs. Try again in a minute.' } }; }
+  catch (error) {
+    logTelnyxFailure(deps, 'requirements', country, error);
+    return { status: 502, body: { error: 'Could not check which documents ' + country + ' needs. Try again in a minute.' } };
+  }
   if (requirements.some(item => item.type === 'action'))
     return markUnavailable(pool, restaurant, 'Numbers in ' + country + ' need a manual step with the phone company.').catch(() => ({ status: 503, body: { error: 'Database unavailable' } }));
 
