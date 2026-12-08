@@ -807,3 +807,7 @@ body.owner-app[data-role="staff"] #bk-new{display:inline-flex}
 /* One-click website card */
 .site-quick{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:12px 0}
 .site-quick h2{margin:0 0 4px;font-size:1.1rem}.site-quick p{margin:0;max-width:60ch}
+
+/* Text-style button (local number card: "connect my own phone system instead"). */
+.link-button{background:none;border:0;padding:0;font:inherit;color:var(--accent,#c2410c);text-decoration:underline;cursor:pointer;text-align:left}
+.link-button:focus-visible{outline:2px solid currentColor;outline-offset:2px}

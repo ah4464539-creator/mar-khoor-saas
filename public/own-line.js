@@ -45,7 +45,8 @@
   function render(data) {
     const card = $('own-line-card');
     if (!card) return;
-    card.hidden = !data.available && !data.line && !data.paused;
+    // Second choice after a local AI number: shown when a line is connected or the owner asked for it.
+    card.hidden = !data.available ? !data.line && !data.paused : !data.line && !data.paused && card.dataset.wanted !== '1';
     // AI Calling "coming soon" in this country (Pakistan for now): show why, hide the form.
     $('own-line-form').hidden = Boolean(data.paused);
     if (data.paused) { $('own-line-note').textContent = data.paused_message; $('own-line-details').replaceChildren(); return; }
