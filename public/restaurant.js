@@ -1142,10 +1142,11 @@ function renderUsage(data) {
  usageMeter.hidden = false;
 }
 
-// "Connect my own number" is the default everywhere: the business keeps its own SIM, landline or office
-// line on the AI Caller, with no number to buy and no monthly number fee. A new AI number is the fallback.
-const CALL_MODE_TEXT = { import:'Connect my own number (recommended, no number fee)', forward:'Forward my calls to a new AI number (monthly number fee)', new:'Get a new local number (monthly number fee)' };
-const OWN_NUMBER_HINT = 'Recommended: keep your own number. Put a spare SIM (GSM gateway), a landline (phone adapter) or your office phone system on the AI Caller. No number to buy, no monthly number fee and no documents. Your personal mobile can forward calls to that line at local rates.';
+// A local AI number from us is the default (owner decision, 8 Dec 2026): the business gets a virtual
+// number in its own country, sees the monthly price first and confirms. Connecting an existing phone
+// system (SIM gateway, landline adapter, PBX) stays available as the second choice.
+const CALL_MODE_TEXT = { forward:'Get a local AI number from us (recommended)', import:'I already have a phone system (SIM gateway, landline adapter or PBX)', new:'Get a local AI number from us (recommended)' };
+const OWN_NUMBER_HINT = 'Recommended: a local AI number in your country. Customers call it, or you forward your current number to it at local rates. You see the monthly price before anything is bought; some countries ask for an address or ID first.';
 const OWN_NUMBER_HINT_PK = 'Recommended in Pakistan: put a spare SIM, a PTCL line or your office number on the AI Caller ("Connect my own number"). The call minutes are included, there is no number fee and no documents are needed. A new Pakistani number from us adds a monthly fee, needs CNIC and address documents, and approval can take days.';
 function adaptCallOptions() {
  const select = setupForm.elements.ai_caller_mode, hint = document.querySelector('#setup-call-hint');
@@ -1183,7 +1184,7 @@ function pauseAiCaller() {
 function fillConnectStep() {
  adaptCallOptions();
  const callMode = setupForm.elements.ai_caller_mode;
- if (callMode && !setupData.integrations.some(item => item.kind === 'ai_caller' && item.mode)) callMode.value = 'import';
+ if (callMode && !setupData.integrations.some(item => item.kind === 'ai_caller' && item.mode)) callMode.value = 'forward';
  for (const item of setupData.integrations) {
   const value = setupForm.elements[item.kind + '_value'];
   const mode = setupForm.elements[item.kind + '_mode'];
@@ -1251,15 +1252,25 @@ function summarise() {
  statusList(setupProgress, setupData.integrations.filter(item => item.status !== 'not_started'));
  showLocalNumberCard();
 }
-// Dashboard: local number request status (price confirmed, documents pending review / active).
+// "Connect my own phone system" is the second choice: its card opens from a link on the local number card.
+function showOwnLine() {
+ const own = document.querySelector('#own-line-card');
+ if (!own) return;
+ own.dataset.wanted = '1';
+ own.hidden = false;
+ own.scrollIntoView({ behavior: 'smooth' });
+}
+document.querySelector('#show-own-line')?.addEventListener('click', showOwnLine);
+// Dashboard: local number card (get a number, price confirmed, documents pending review / active).
 async function showLocalNumberCard() {
  const card = document.querySelector('#local-number-card'), box = document.querySelector('#local-number-status');
  if (!card || !box || !window.mkLocalNumber || !restaurantId) return;
  try {
   const data = await api('/api/restaurants/' + restaurantId + '/local-number');
   const status = data.local_number?.status;
-  card.hidden = !status || status === 'none';
-  if (!card.hidden) window.mkLocalNumber.render(box, { api, restaurantId, onUseOwn: () => document.querySelector('#own-line-card')?.scrollIntoView({ behavior: 'smooth' }) });
+  // Shown to every business (the default way to get AI calls), except where AI Calling is paused.
+  card.hidden = Boolean(data.paused) || setupCountry === 'PK';
+  if (!card.hidden) window.mkLocalNumber.render(box, { api, restaurantId, onUseOwn: showOwnLine });
  } catch { card.hidden = true; }
 }
 
