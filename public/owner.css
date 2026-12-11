@@ -811,3 +811,8 @@ body.owner-app[data-role="staff"] #bk-new{display:inline-flex}
 /* Text-style button (local number card: "connect my own phone system instead"). */
 .link-button{background:none;border:0;padding:0;font:inherit;color:var(--accent,#c2410c);text-decoration:underline;cursor:pointer;text-align:left}
 .link-button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+/* WhatsApp broadcasts form */
+.owner-app .bc-form{display:grid;gap:12px;max-width:640px}
+.owner-app .bc-form .field{display:grid;gap:6px}
+.owner-app .bc-form .field>span{font-size:.9rem;font-weight:600}
+.owner-app .bc-form textarea.input{min-height:72px;resize:vertical}
