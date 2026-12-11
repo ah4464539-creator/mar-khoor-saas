@@ -49,6 +49,8 @@ import { log, requestId, requestLog, installProcessHandlers, workerHealth } from
 import { startRetentionWorker } from './retention.js';
 import { privacyRouter } from './privacy.js';
 import { ownLineRouter } from './own-line-routes.js';
+import { broadcastsRouter } from './broadcasts-routes.js';
+import { startBroadcastWorker } from './broadcasts.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -148,6 +150,7 @@ app.use(customerAccountRouter(pool));
 app.use(conciergeRouter(pool));
 app.use(privacyRouter(pool));
 app.use(ownLineRouter(pool));
+app.use(broadcastsRouter(pool));
 app.use('/voice-tools', voiceToolsRouter(pool));
 app.use('/integrations/vapi', vapiToolAdapterRouter(pool));
 app.get('/health', (_req, res) => res.json({ status: 'ok', service: 'mar-khoor-api', release: process.env.APP_RELEASE || null, uptime_seconds: Math.round(process.uptime()) }));
@@ -173,6 +176,7 @@ app.listen(port, () => {
   startWhatsAppAIWorker(pool);
   startReminderWorker(pool);
   startRetentionWorker(pool);
+  startBroadcastWorker(pool);
   ensureFemaleVoices(pool).then(result => console.log('AI Caller voice:', JSON.stringify(result))).catch(error => console.warn('AI Caller voice update skipped:', error.message))
    .then(() => ensureSpeechRules(pool)).then(result => console.log('AI Caller speech rules:', JSON.stringify(result))).catch(error => console.warn('AI Caller speech rules skipped:', error.message))
    .then(() => ensureNoiseFilter(pool)).then(result => console.log('AI Caller noise filter:', JSON.stringify(result))).catch(error => console.warn('AI Caller noise filter skipped:', error.message))
