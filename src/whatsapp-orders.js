@@ -5,6 +5,7 @@
 // Safety: prices and totals always come from the menu table, never from the AI. An order is only
 // created after the customer taps Confirm (or replies "yes") on a summary we generated ourselves.
 import { isOptedOut } from './whatsapp-reliability.js';
+import { isWhatsAppMediaUrl } from './kapso-fetch.js';
 import { newTrackingToken, hashTrackingToken } from './order-tracking.js';
 import { isMissingFulfillmentSchema } from './order-fulfillment.js';
 import { URDU_SPEECH_RULES } from './speech-rules.js';
@@ -254,7 +255,7 @@ export async function transcribeVoiceNote(pool, job, { fetcher = fetch, env = pr
   if (!rows.length) throw Error('Voice note not found');
   const info = await fetcher(graph(env) + '/' + encodeURIComponent(rows[0].media_id), { headers: { Authorization: 'Bearer ' + metaToken }, signal: AbortSignal.timeout(10000) });
   const meta = await info.json().catch(() => ({}));
-  if (!info.ok || typeof meta?.url !== 'string' || !/^https:\/\/[a-z0-9.-]+\.(fbsbx|facebook|whatsapp)\.(com|net)\//i.test(meta.url)) throw Error('Voice note unavailable');
+  if (!info.ok || typeof meta?.url !== 'string' || !isWhatsAppMediaUrl(meta.url, env)) throw Error('Voice note unavailable');
   if (Number(meta.file_size) > MAX_AUDIO) throw Error('Voice note too long');
   const file = await fetcher(meta.url, { headers: { Authorization: 'Bearer ' + metaToken }, signal: AbortSignal.timeout(20000) });
   if (!file.ok) throw Error('Voice note download failed');

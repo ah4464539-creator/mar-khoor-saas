@@ -18,6 +18,7 @@ Multi-business AI SaaS for restaurants, clinics, salons and hotels: AI website, 
 | AI website builder (templates, blog/pages, custom domains, AI chat + voice on the site) | Live |
 | Bookings for clinics, salons, hotels and restaurant tables (web, WhatsApp, calls) | Live; owner end-to-end test pending |
 | **WhatsApp AI**: menu-only orders with Confirm button, conversation context, voice notes, handoff to staff, Urdu / Roman Urdu / English / Arabic | Live |
+| WhatsApp connection through Kapso: each business connects its own number from the dashboard (WhatsApp Business app can stay on it), AI turns on by itself | Built and tested; **verify with a real number** |
 | WhatsApp reliability: send lock (never twice), retries with backoff, dead-letter, STOP / band karo opt-out, templates outside 24 h | Built and tested on MariaDB; verify with a real number |
 | **AI calls (Vapi)**: webhook (lifecycle, transcripts, tool calls, transfer to reception), menu / order / booking tools, call history page, call-minute metering | Built and tested; **verify with a real Vapi call** |
 | Plans (Starter / Premium / Enterprise + single tools) with Stripe subscriptions | Live (test mode until live keys are set) |
@@ -63,6 +64,8 @@ Detailed docs: [`docs/`](docs/). Start with `docs/HANDOVER.md`, `docs/whatsapp-a
 | Provider | URL | Secret / setting |
 | --- | --- | --- |
 | Meta WhatsApp (callback + verify) | `https://mar-khoor.com/integrations/webhooks/whatsapp` | verify token `WHATSAPP_VERIFY_TOKEN`; signature `META_APP_SECRET`; subscribe to `messages` (and `calls` for the calling pilot) |
+| Kapso project events (a business connected its number) | `https://mar-khoor.com/integrations/webhooks/kapso/project` | Kapso project webhook for `whatsapp.phone_number.created`, secret `KAPSO_WEBHOOK_SECRET` |
+| Kapso WhatsApp messages (numbers connected through Kapso) | `https://mar-khoor.com/integrations/webhooks/kapso/whatsapp` | Created automatically per number (`kind: meta`) when a business connects; secret `KAPSO_WEBHOOK_SECRET` |
 | Vapi server URL (all server messages and tools) | `https://mar-khoor.com/integrations/webhooks/vapi` | Bearer `VAPI_WEBHOOK_SECRET` (or HMAC `VAPI_WEBHOOK_HMAC_SECRET`) |
 | Vapi function tools (optional separate URL) | `https://mar-khoor.com/integrations/vapi/tools` | header `x-markhoor-tool-secret: VAPI_TOOL_SECRET` |
 | Stripe, plans and tools (your account) | `https://mar-khoor.com/webhooks/stripe` | `STRIPE_WEBHOOK_SECRET` |
@@ -98,6 +101,13 @@ Set them in hPanel → Websites → mar-khoor.com → Node.js → Environment va
 | `WHATSAPP_AI_MAX_ATTEMPTS` (5), `WHATSAPP_AI_RETRY_BASE_SECONDS` (30), `WHATSAPP_AI_RETRY_MAX_SECONDS` (900) | Retries |
 | `WHATSAPP_ORDER_STATUS_TEMPLATE` / `_LANG`, `WHATSAPP_REMINDER_TEMPLATE`, `WHATSAPP_REMINDER_LANG` | Approved templates outside the 24 h window |
 | `WHATSAPP_SIP_FAIL_CLOSED_ENABLED` | WhatsApp calling pilot routing |
+
+**Connect WhatsApp through Kapso** (see [docs/kapso-whatsapp.md](docs/kapso-whatsapp.md))
+| Name | Purpose |
+| --- | --- |
+| `KAPSO_API_KEY`, `KAPSO_PROJECT_ID` | Kapso project API key and project UUID. With `KAPSO_WEBHOOK_SECRET` set, the dashboard offers "Connect your WhatsApp number" |
+| `KAPSO_WEBHOOK_SECRET` | A long random string (24+ characters) you choose; signs Kapso's webhooks to Mar-Khoor |
+| `KAPSO_API_BASE_URL` (`https://api.kapso.ai`), `KAPSO_GRAPH_VERSION` (`v24.0`) | Optional overrides |
 
 **AI (OpenAI)**
 | Name | Purpose |

@@ -3,6 +3,9 @@
 // keeps the customer's business token (encrypted) and links the number to the restaurant.
 import crypto from 'node:crypto';
 import { VOICE_SETTINGS_SQL } from './vapi-voice.js';
+// Routes sends for Kapso-connected numbers through Kapso (every sender imports this module).
+import { kapsoMarker } from './kapso-fetch.js';
+import { isKapsoNumber } from './kapso.js';
 
 export const SIGNUP_SQL = `CREATE TABLE IF NOT EXISTS whatsapp_business_tokens (
  phone_number_id VARCHAR(64) NOT NULL PRIMARY KEY,
@@ -113,8 +116,10 @@ export async function completeSignup(pool, restaurantId, { code, waba_id, phone_
   return { connected: true, registered, register_error: registerError, display_phone_number: number.display_phone_number || null, verified_name: number.verified_name || null };
 }
 
-/** The token to send with for a phone number: the restaurant's own business token, else the platform token. */
+/** The token to send with for a phone number: a Kapso marker for numbers connected through Kapso
+ *  (kapso-fetch.js sends those through Kapso), the restaurant's own business token, else the platform token. */
 export async function tokenForNumber(pool, phoneNumberId, env = process.env) {
+  if (await isKapsoNumber(pool, phoneNumberId)) return kapsoMarker(phoneNumberId);
   try {
     const [rows] = await pool.execute('SELECT token_enc FROM whatsapp_business_tokens WHERE phone_number_id=? LIMIT 1', [phoneNumberId]);
     if (rows.length) return open(rows[0].token_enc, env);
