@@ -159,3 +159,9 @@ body.mk{margin:0}
 .platform-app .biz-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 .platform-app .biz-delete{margin-left:auto;color:var(--bad)}
 .platform-app .biz-empty{padding:20px;text-align:center}
+
+/* WhatsApp setup link (Kapso) on a business card */
+.biz-wa-link{display:grid;gap:6px;margin-top:10px;padding:10px;border:1px solid rgba(15,118,110,.25);border-radius:10px;background:rgba(15,118,110,.05)}
+.biz-wa-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.biz-wa-url{flex:1 1 220px;min-width:0;padding:6px 8px;border:1px solid rgba(0,0,0,.15);border-radius:8px;font:inherit;font-size:.85em;background:#fff;color:inherit}
+.biz-wa-error{color:#b42318}

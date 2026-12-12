@@ -10,6 +10,7 @@ import { requireAuth } from './auth.js';
 import { audit } from './security.js';
 import { deletePreview, deleteRestaurant } from './restaurant-delete.js';
 import { loadPaymentSettings, publicPaymentOptions } from './payment-options.js';
+import { kapsoConfigured, createSetupLink } from './kapso.js';
 // The real phone number and business name behind each Meta phone_number_id (read-only Graph call).
 async function withDisplayNumbers(rows,{env=process.env,fetcher=fetch}={}){
  const token=env.WHATSAPP_ACCESS_TOKEN,version=/^v\d+\.\d+$/.test(env.WHATSAPP_GRAPH_VERSION||'')?env.WHATSAPP_GRAPH_VERSION:'v23.0';
@@ -62,8 +63,25 @@ export function apiRouter(pool) {
     extra("SELECT restaurant_id id,COUNT(*) n,SUM(status='pending') pending,MAX(created_at) last_at FROM bookings WHERE restaurant_id IN (?) GROUP BY restaurant_id"),
     extra("SELECT restaurant_id id,COUNT(*) n FROM whatsapp_numbers WHERE active=1 AND restaurant_id IN (?) GROUP BY restaurant_id"),
    ]);
-   res.json({restaurants:rows.map(r=>{const id=Number(r.id);return {...r,category:cats.get(id)||'restaurant',owners:owners.get(id)?.emails||'',plan:subs.get(id)?.plan_key||null,plan_status:subs.get(id)?.status||null,orders:Number(orders.get(id)?.n||0),bookings:Number(bookings.get(id)?.n||0),pending_bookings:Number(bookings.get(id)?.pending||0),last_activity:[orders.get(id)?.last_at,bookings.get(id)?.last_at].filter(Boolean).sort().pop()||null,whatsapp:Number(wa.get(id)?.n||0)>0};})});}
+   res.json({kapso_enabled:kapsoConfigured(),restaurants:rows.map(r=>{const id=Number(r.id);return {...r,category:cats.get(id)||'restaurant',owners:owners.get(id)?.emails||'',plan:subs.get(id)?.plan_key||null,plan_status:subs.get(id)?.status||null,orders:Number(orders.get(id)?.n||0),bookings:Number(bookings.get(id)?.n||0),pending_bookings:Number(bookings.get(id)?.pending||0),last_activity:[orders.get(id)?.last_at,bookings.get(id)?.last_at].filter(Boolean).sort().pop()||null,whatsapp:Number(wa.get(id)?.n||0)>0};})});}
   catch{res.status(503).json({error:'Database unavailable'});}
+ });
+ // Platform owner makes a Kapso WhatsApp setup link for a business, to send to its owner (for owners who
+ // cannot start it from their own dashboard). The link belongs to that business's Kapso customer only.
+ router.post('/platform/restaurants/:id/whatsapp/kapso/link',requireAuth,async(req,res)=>{
+  if(req.user.platformRole!=='super_admin')return res.status(403).json({error:'Forbidden'});
+  const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:'Invalid restaurant'});
+  if(!kapsoConfigured())return res.status(503).json({error:'Kapso is not set up on the server yet (KAPSO_API_KEY, KAPSO_PROJECT_ID, KAPSO_WEBHOOK_SECRET).'});
+  try{
+   const [found]=await pool.execute('SELECT id,name FROM restaurants WHERE id=? LIMIT 1',[id]);
+   if(!found.length)return res.status(404).json({error:'Restaurant not found'});
+   const result=await createSetupLink(pool,id);
+   await audit(pool,{actorUserId:req.user.id,restaurantId:id,action:'whatsapp.kapso_setup_link:platform'});
+   res.set('Cache-Control','no-store').json({...result,restaurant_id:id,restaurant_name:found[0].name});
+  }catch(error){
+   console.warn('Kapso setup link (platform) failed for restaurant #'+id+': '+String(error.message).slice(0,160));
+   res.status(error.status||502).json({error:String(error.message||'Could not create the setup link').slice(0,200)});
+  }
  });
  // Permanently delete a restaurant (demo accounts). Preview first; confirm by typing its name.
  const protectedSlugs=()=>String(process.env.PROTECTED_RESTAURANT_SLUGS??'urban-cafe').split(',').map(s=>s.trim()).filter(Boolean);

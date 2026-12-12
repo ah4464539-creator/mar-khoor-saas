@@ -71,12 +71,39 @@ const BIZ = {
   hotel: { title: 'Hotels', one: 'hotel', activity: 'reservations' },
   salon: { title: 'Salons', one: 'salon', activity: 'appointments' },
 };
-let bizAll = null, bizType = 'restaurant';
+let bizAll = null, bizType = 'restaurant', kapsoEnabled = false;
 const bizEl = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const bizDate = v => { if (!v) return '—'; const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v).slice(0, 10) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); };
 function bizCounts() {
   if (!bizAll) return;
   for (const key of Object.keys(BIZ)) { const n = bizAll.filter(t => (t.category || 'restaurant') === key).length; for (const el of document.querySelectorAll('[data-type-count="' + key + '"]')) el.textContent = n ? String(n) : ''; }
+}
+// Kapso WhatsApp setup link made by the platform owner, to send to a business owner who needs help.
+const WA_MESSAGE = url => 'Assalam o Alaikum! Apna business WhatsApp number Mar-Khoor se jodne ke liye ye link kholein aur steps follow karein (Facebook login + SMS code):\n' + url + '\n\nOpen this link to connect your business WhatsApp number to Mar-Khoor.';
+async function makeSetupLink(t, button, card) {
+  if (t.whatsapp && !window.confirm(t.name + ' already has WhatsApp connected. Make a new setup link anyway?')) return;
+  button.disabled = true;
+  card.querySelector('.biz-wa-link')?.remove();
+  const box = bizEl('div', 'biz-wa-link');
+  try {
+    const result = await platformApi('/api/platform/restaurants/' + t.id + '/whatsapp/kapso/link', { method: 'POST' });
+    const field = bizEl('input', 'biz-wa-url'); field.type = 'text'; field.readOnly = true; field.value = result.url; field.setAttribute('aria-label', 'Setup link for ' + t.name);
+    field.addEventListener('focus', () => field.select());
+    const copy = bizEl('button', 'btn btn-ghost btn-sm', 'Copy'); copy.type = 'button';
+    copy.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(result.url); copy.textContent = 'Copied'; }
+      catch { field.focus(); field.select(); copy.textContent = 'Press Ctrl+C'; }
+      setTimeout(() => { copy.textContent = 'Copy'; }, 2500);
+    });
+    const send = bizEl('a', 'btn btn-primary btn-sm', 'Send on WhatsApp');
+    send.href = 'https://wa.me/?text=' + encodeURIComponent(WA_MESSAGE(result.url)); send.target = '_blank'; send.rel = 'noopener';
+    const until = result.expires_at ? bizDate(result.expires_at) : null;
+    const note = bizEl('small', 'muted', (until ? 'Works until ' + until + '. ' : 'Works for 30 days. ') + 'Making a new link stops the old one. The number connects to ' + t.name + ' only.');
+    const row = bizEl('div', 'biz-wa-row'); row.append(field, copy, send);
+    box.append(row, note);
+  } catch (error) { box.append(bizEl('small', 'biz-wa-error', error.message)); }
+  finally { button.disabled = false; }
+  card.append(box);
 }
 function bizRender() {
   const info = BIZ[bizType] || BIZ.restaurant;
@@ -108,6 +135,12 @@ function bizRender() {
     actions.append(link('Website', '/r/' + encodeURIComponent(t.slug)));
     if (bizType !== 'restaurant') actions.append(link('Booking page', '/book.html?b=' + encodeURIComponent(t.slug)));
     else actions.append(link('Menu', '/menu.html?restaurant=' + encodeURIComponent(t.slug)));
+    if (kapsoEnabled) {
+      const wa = bizEl('button', 'btn btn-ghost btn-sm', t.whatsapp ? 'New WhatsApp setup link' : 'WhatsApp setup link'); wa.type = 'button';
+      wa.title = 'Make a link the owner opens to connect their own WhatsApp number';
+      wa.addEventListener('click', () => makeSetupLink(t, wa, card));
+      actions.append(wa);
+    }
     const del = bizEl('button', 'btn btn-quiet btn-sm biz-delete', 'Delete'); del.type = 'button';
     del.addEventListener('click', async () => { await confirmDeleteTenant(t, del); bizAll = null; await bizLoad(); });
     actions.append(del);
@@ -117,7 +150,7 @@ function bizRender() {
   if (!shown.length) list.append(bizEl('p', 'muted biz-empty', mine.length ? 'Nothing matches your search.' : 'No ' + info.title.toLowerCase() + ' yet.'));
 }
 async function bizLoad() {
-  try { bizAll = (await platformApi('/api/platform/restaurants')).restaurants; bizCounts(); bizRender(); }
+  try { const data = await platformApi('/api/platform/restaurants'); kapsoEnabled = data.kapso_enabled === true; bizAll = data.restaurants; bizCounts(); bizRender(); }
   catch (error) { const list = document.getElementById('biz-list'); if (list) list.textContent = error.message; }
 }
 window.mkBizPage = {
@@ -127,7 +160,8 @@ document.getElementById('biz-search')?.addEventListener('input', bizRender);
 document.getElementById('biz-filter')?.addEventListener('change', bizRender);
 
 async function loadTenants() {
-  const { restaurants } = await platformApi('/api/platform/restaurants');
+  const { restaurants, kapso_enabled } = await platformApi('/api/platform/restaurants');
+  kapsoEnabled = kapso_enabled === true;
   const root = document.querySelector('#tenant-list');
   root.replaceChildren();
   for (const tenant of restaurants) {

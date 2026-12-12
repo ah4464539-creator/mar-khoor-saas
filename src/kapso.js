@@ -100,7 +100,9 @@ export async function createSetupLink(pool, restaurantId, { env = process.env, f
   const url = String(link?.data?.url || ''), linkId = String(link?.data?.id || '');
   if (!/^https:\/\//.test(url) || !UUID.test(linkId)) throw fail('Kapso did not return a setup link', 502);
   await pool.execute('UPDATE kapso_customers SET setup_link_id=?,setup_link_created_at=NOW() WHERE restaurant_id=?', [linkId, restaurantId]);
-  return { url };
+  // Kapso links last 30 days, and a new link replaces the business's previous one.
+  const expiresAt = String(link?.data?.expires_at || '');
+  return expiresAt ? { url, expires_at: expiresAt } : { url };
 }
 
 /** Kapso's own record of a number, only if it belongs to this customer in our project. */
