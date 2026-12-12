@@ -53,3 +53,18 @@ When the three variables are set, the dashboard shows the Kapso button. The old 
 
 - **Voice notes and payment screenshots:** these download media through Kapso's proxy. The media URL check accepts Meta hosts and the Kapso API host. If Kapso returns another host, add it in `isWhatsAppMediaUrl` (`src/kapso-fetch.js`).
 - **Meta webhook signature:** the Kapso `meta` webhook is assumed to sign with `X-Webhook-Signature`, like other Kapso webhooks. If messages are rejected with 401 in the logs, check Kapso's delivery log for the header it sends.
+
+## Helping a business connect (platform owner)
+
+Some owners cannot start the setup from their own dashboard. In the super-admin panel, each business card on the Restaurants, Clinics, Hotels and Salons pages has a **WhatsApp setup link** button. It only appears once Kapso is set up.
+
+1. Click it. A setup link is made for that business only.
+2. Click **Copy** or **Send on WhatsApp**. The message comes ready in Roman Urdu and English.
+3. The owner opens the link on their phone and finishes with their own Facebook login and SMS code.
+
+How the link behaves:
+- A link works for 30 days.
+- Making a new link stops the previous one, including one the owner made from their dashboard.
+- The number connects to that business through the signed `whatsapp.phone_number.created` project webhook, even if the owner is not logged in to Mar-Khoor on that phone.
+
+Route: `POST /api/platform/restaurants/:id/whatsapp/kapso/link`. It is for the super admin only, and each link made is audited as `whatsapp.kapso_setup_link:platform`.
