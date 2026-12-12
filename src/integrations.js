@@ -8,72 +8,11 @@ import {notifyWhatsAppMessage} from './web-push.js';
 import {getCallingState} from './whatsapp-calling.js';
 import {emitWhatsAppCallLog,safeCallIdentifier,sipFailClosedEnabled} from './whatsapp-sip-identifiers.js';
 import {withinLimit} from './usage-limits.js';
+import {verifyKapsoSignature,kapsoConfigured,handleProjectEvent} from './kapso.js';
 export function integrationRouter(pool){
  const router=express.Router();
- // Integration foundation only. Never treat inbound events as orders until authenticated and validated.
- router.post('/webhooks/vapi',express.raw({type:'application/json',limit:'256kb'}),async(req,res)=>{
-  const secret=process.env.VAPI_WEBHOOK_SECRET;
-  const hmacSecret=process.env.VAPI_WEBHOOK_HMAC_SECRET;
-  if(!secret&&!hmacSecret)return res.status(503).json({error:'Webhook not configured'});
-  if(!Buffer.isBuffer(req.body))return res.status(400).json({error:'Invalid body'});
-  let authorized=false;
-  // Option 1: shared secret. Vapi custom credentials can send it as a Bearer token, in X-Vapi-Secret, or in a custom header.
-  if(secret){
-   const provided=req.get('authorization')?.match(/^Bearer (.+)$/i)?.[1]||req.get('x-vapi-secret')||req.get('x-markhoor-webhook-secret')||'';
-   const a=Buffer.from(provided),b=Buffer.from(secret);
-   authorized=a.length===b.length&&crypto.timingSafeEqual(a,b);
-  }
-  // Option 2: Vapi HMAC credential (header names are configurable in Vapi; defaults match its dashboard example).
-  if(!authorized&&hmacSecret){
-   const headerName=name=>/^[a-z0-9-]{1,64}$/i.test(name||'')?name:null;
-   const sigHeader=headerName(process.env.VAPI_HMAC_SIGNATURE_HEADER)||'x-signature';
-   const tsHeader=headerName(process.env.VAPI_HMAC_TIMESTAMP_HEADER)||'x-timestamp';
-   authorized=verifyVapiHmac({body:req.body,signature:req.get(sigHeader)||'',timestamp:req.get(tsHeader)||'',secret:hmacSecret});
-  }
-  if(!authorized)return res.status(401).json({error:'Unauthorized'});
-  let payload;
-  try{payload=JSON.parse(req.body.toString('utf8'))}catch{return res.status(400).json({error:'Invalid JSON'})}
-  if(!payload||typeof payload!=='object'||Array.isArray(payload))return res.status(400).json({error:'Invalid event'});
-  const type=payload.message?.type;
-  // Tool calls need the results in the response (same tools as /integrations/vapi/tools).
-  if(type==='tool-calls'){
-   if(!pool)return res.status(503).json({error:'Tools unavailable'});
-   try{const outcome=await runVapiToolCalls(pool,payload.message);return res.status(outcome.status).json(outcome.body);}
-   catch{return res.status(503).json({error:'Tools unavailable'});}
-  }
-  // A transferCall tool without a fixed number asks where to send the caller: the restaurant's reception.
-  if(type==='transfer-destination-request'){
-   if(!pool)return res.status(503).json({error:'Transfer unavailable'});
-   try{return res.status(200).json(await transferDestination(pool,payload,{resolve:resolveCallRestaurant,assistantId:assistantIdOf(payload.message)}));}
-   catch{return res.status(200).json({error:'Transfer unavailable'});}
-  }
-  // Call lifecycle (status-update, end-of-call-report) and final transcript lines are stored. Everything else is acknowledged and ignored.
-  if(parseVapiEvent(payload).kind==='ignored')return res.status(202).json({received:true,processed:false});
-  if(!pool)return res.status(503).json({error:'Call storage unavailable'});
-  try{
-   const result=await processVapiEvent(pool,payload);
-   return res.status(202).json({received:true,processed:result.processed});
-  }catch(error){
-   // Logged (code and masked message only) so a storage failure is visible; Vapi retries on 503.
-   console.error(JSON.stringify({event:'vapi_event_failed',type:String(payload.message?.type||'').slice(0,40),code:/^[A-Z][A-Z0-9_]{1,63}$/.test(error?.code??'')?error.code:'UNKNOWN',message:String(error?.sqlMessage||error?.message||'').replace(/\d{6,}/g,'[n]').slice(0,200)}));
-   return res.status(503).json({error:'Call storage unavailable'});
-  }
- });
- // Meta WhatsApp Cloud API verification and signed event intake.
- router.get('/webhooks/whatsapp',(req,res)=>{
-  const token=process.env.WHATSAPP_VERIFY_TOKEN;
-  if(!token)return res.status(503).send('Not configured');
-  if(req.query['hub.mode']!=='subscribe'||req.query['hub.verify_token']!==token||typeof req.query['hub.challenge']!=='string')return res.sendStatus(403);
-  return res.status(200).type('text/plain').send(req.query['hub.challenge']);
- });
- router.post('/webhooks/whatsapp',express.raw({type:'application/json',limit:'256kb'}),async(req,res)=>{
-  const secret=process.env.META_APP_SECRET;
-  if(!secret)return res.status(503).json({error:'Not configured'});
-  if(!Buffer.isBuffer(req.body))return res.status(400).json({error:'Invalid body'});
-  const signature=req.get('x-hub-signature-256')||'';
-  if(!/^sha256=[a-f0-9]{64}$/.test(signature)){console.warn('WhatsApp webhook: request without a valid signature header');return res.sendStatus(401);}
-  const expected='sha256='+crypto.createHmac('sha256',secret).update(req.body).digest('hex');
-  if(!crypto.timingSafeEqual(Buffer.from(signature),Buffer.from(expected))){console.warn('WhatsApp webhook: signature rejected (META_APP_SECRET does not match this Meta app)');return res.sendStatus(401);}
+ // Signed WhatsApp events (raw Meta format), from Meta directly or forwarded by Kapso.
+ const handleWhatsAppEvent=async(req,res)=>{
   let payload;
   try{payload=JSON.parse(req.body.toString('utf8'))}catch{return res.status(400).json({error:'Invalid JSON'})}
   if(payload?.object!=='whatsapp_business_account'||!Array.isArray(payload.entry))return res.status(400).json({error:'Invalid WhatsApp event'});
@@ -197,7 +136,100 @@ export function integrationRouter(pool){
    if(retryRecentStatus&&!messages.length){console.log('WhatsApp webhook: receipt arrived before our send was saved; asking Meta to replay');return res.status(503).json({error:'Outbound message not recorded yet'});}
    return res.status(202).json({received:true,processed,updated_statuses});
   }catch(error){console.warn('WhatsApp webhook: message storage failed:',/^[A-Z][A-Z0-9_]{1,63}$/.test(error?.code??'')?error.code:'UNKNOWN');return res.status(503).json({error:'Message storage unavailable'});}
+ };
+ // Integration foundation only. Never treat inbound events as orders until authenticated and validated.
+ router.post('/webhooks/vapi',express.raw({type:'application/json',limit:'256kb'}),async(req,res)=>{
+  const secret=process.env.VAPI_WEBHOOK_SECRET;
+  const hmacSecret=process.env.VAPI_WEBHOOK_HMAC_SECRET;
+  if(!secret&&!hmacSecret)return res.status(503).json({error:'Webhook not configured'});
+  if(!Buffer.isBuffer(req.body))return res.status(400).json({error:'Invalid body'});
+  let authorized=false;
+  // Option 1: shared secret. Vapi custom credentials can send it as a Bearer token, in X-Vapi-Secret, or in a custom header.
+  if(secret){
+   const provided=req.get('authorization')?.match(/^Bearer (.+)$/i)?.[1]||req.get('x-vapi-secret')||req.get('x-markhoor-webhook-secret')||'';
+   const a=Buffer.from(provided),b=Buffer.from(secret);
+   authorized=a.length===b.length&&crypto.timingSafeEqual(a,b);
+  }
+  // Option 2: Vapi HMAC credential (header names are configurable in Vapi; defaults match its dashboard example).
+  if(!authorized&&hmacSecret){
+   const headerName=name=>/^[a-z0-9-]{1,64}$/i.test(name||'')?name:null;
+   const sigHeader=headerName(process.env.VAPI_HMAC_SIGNATURE_HEADER)||'x-signature';
+   const tsHeader=headerName(process.env.VAPI_HMAC_TIMESTAMP_HEADER)||'x-timestamp';
+   authorized=verifyVapiHmac({body:req.body,signature:req.get(sigHeader)||'',timestamp:req.get(tsHeader)||'',secret:hmacSecret});
+  }
+  if(!authorized)return res.status(401).json({error:'Unauthorized'});
+  let payload;
+  try{payload=JSON.parse(req.body.toString('utf8'))}catch{return res.status(400).json({error:'Invalid JSON'})}
+  if(!payload||typeof payload!=='object'||Array.isArray(payload))return res.status(400).json({error:'Invalid event'});
+  const type=payload.message?.type;
+  // Tool calls need the results in the response (same tools as /integrations/vapi/tools).
+  if(type==='tool-calls'){
+   if(!pool)return res.status(503).json({error:'Tools unavailable'});
+   try{const outcome=await runVapiToolCalls(pool,payload.message);return res.status(outcome.status).json(outcome.body);}
+   catch{return res.status(503).json({error:'Tools unavailable'});}
+  }
+  // A transferCall tool without a fixed number asks where to send the caller: the restaurant's reception.
+  if(type==='transfer-destination-request'){
+   if(!pool)return res.status(503).json({error:'Transfer unavailable'});
+   try{return res.status(200).json(await transferDestination(pool,payload,{resolve:resolveCallRestaurant,assistantId:assistantIdOf(payload.message)}));}
+   catch{return res.status(200).json({error:'Transfer unavailable'});}
+  }
+  // Call lifecycle (status-update, end-of-call-report) and final transcript lines are stored. Everything else is acknowledged and ignored.
+  if(parseVapiEvent(payload).kind==='ignored')return res.status(202).json({received:true,processed:false});
+  if(!pool)return res.status(503).json({error:'Call storage unavailable'});
+  try{
+   const result=await processVapiEvent(pool,payload);
+   return res.status(202).json({received:true,processed:result.processed});
+  }catch(error){
+   // Logged (code and masked message only) so a storage failure is visible; Vapi retries on 503.
+   console.error(JSON.stringify({event:'vapi_event_failed',type:String(payload.message?.type||'').slice(0,40),code:/^[A-Z][A-Z0-9_]{1,63}$/.test(error?.code??'')?error.code:'UNKNOWN',message:String(error?.sqlMessage||error?.message||'').replace(/\d{6,}/g,'[n]').slice(0,200)}));
+   return res.status(503).json({error:'Call storage unavailable'});
+  }
+ });
+ // Meta WhatsApp Cloud API verification and signed event intake.
+ router.get('/webhooks/whatsapp',(req,res)=>{
+  const token=process.env.WHATSAPP_VERIFY_TOKEN;
+  if(!token)return res.status(503).send('Not configured');
+  if(req.query['hub.mode']!=='subscribe'||req.query['hub.verify_token']!==token||typeof req.query['hub.challenge']!=='string')return res.sendStatus(403);
+  return res.status(200).type('text/plain').send(req.query['hub.challenge']);
+ });
+ router.post('/webhooks/whatsapp',express.raw({type:'application/json',limit:'256kb'}),async(req,res)=>{
+  const secret=process.env.META_APP_SECRET;
+  if(!secret)return res.status(503).json({error:'Not configured'});
+  if(!Buffer.isBuffer(req.body))return res.status(400).json({error:'Invalid body'});
+  const signature=req.get('x-hub-signature-256')||'';
+  if(!/^sha256=[a-f0-9]{64}$/.test(signature)){console.warn('WhatsApp webhook: request without a valid signature header');return res.sendStatus(401);}
+  const expected='sha256='+crypto.createHmac('sha256',secret).update(req.body).digest('hex');
+  if(!crypto.timingSafeEqual(Buffer.from(signature),Buffer.from(expected))){console.warn('WhatsApp webhook: signature rejected (META_APP_SECRET does not match this Meta app)');return res.sendStatus(401);}
+  return handleWhatsAppEvent(req,res);
+ });
 
+ // Numbers connected through Kapso: Kapso forwards the raw Meta webhook, signed with KAPSO_WEBHOOK_SECRET.
+ router.post('/webhooks/kapso/whatsapp',express.raw({type:'application/json',limit:'256kb'}),async(req,res)=>{
+  if(!process.env.KAPSO_WEBHOOK_SECRET)return res.status(503).json({error:'Not configured'});
+  if(!verifyKapsoSignature(req.body,req.get('x-webhook-signature'))){console.warn('Kapso WhatsApp webhook: signature rejected');return res.sendStatus(401);}
+  return handleWhatsAppEvent(req,res);
+ });
+ // Kapso project events: a business finished connecting its number (whatsapp.phone_number.created).
+ router.post('/webhooks/kapso/project',express.raw({type:'application/json',limit:'64kb'}),async(req,res)=>{
+  if(!kapsoConfigured())return res.status(503).json({error:'Not configured'});
+  if(!verifyKapsoSignature(req.body,req.get('x-webhook-signature'))){console.warn('Kapso project webhook: signature rejected');return res.sendStatus(401);}
+  let payload;
+  try{payload=JSON.parse(req.body.toString('utf8'))}catch{return res.status(400).json({error:'Invalid JSON'})}
+  const event=payload?.event||req.get('x-webhook-event');
+  const data=payload?.data&&typeof payload.data==='object'?payload.data:payload;
+  if(!pool)return res.status(503).json({error:'Storage unavailable'});
+  try{
+   const result=await handleProjectEvent(pool,{event,data});
+   if(result.connected)console.log('WhatsApp connected through Kapso for restaurant #'+result.restaurantId+' (webhook)');
+   return res.status(200).json({received:true,linked:Boolean(result.connected)});
+  }catch(error){
+   console.warn('Kapso project webhook: '+String(error.message).slice(0,160));
+   if(error.status===403)return res.sendStatus(403);
+   // Kapso retries non-200 answers: ask again only when waiting can help.
+   if(error.retry||!error.status||error.status>=500)return res.status(503).json({error:'Try again later'});
+   return res.status(200).json({received:true,linked:false});
+  }
  });
  return router;
 }

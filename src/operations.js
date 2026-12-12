@@ -11,6 +11,8 @@ import { startNumber, verifyNumber, onboardingStatus, numberCodeAvailable } from
 import { notifyCustomerOrderStatus } from './customer-push.js';
 import { vapidKeys, saveSubscription, removeSubscription, deviceCount, pushToRestaurant, getPreferences, savePreferences } from './web-push.js';
 import { getSignupConfig, completeSignup, connectionStatus, tokenForNumber, graphVersion } from './whatsapp-signup-core.js';
+import { isWhatsAppMediaUrl } from './kapso-fetch.js';
+import { kapsoConfigured, createSetupLink, confirmFromRedirect, kapsoStatus } from './kapso.js';
 export function operationsRouter(pool) {
  const router=express.Router();
  const access=async(req,res,next)=>{
@@ -103,7 +105,32 @@ export function operationsRouter(pool) {
   // Each business connects its own Meta account (Embedded Signup). When that is set up, the old "number + code"
   // activation on Mar-Khoor's own WhatsApp account is hidden (Meta limits how many numbers one account can hold).
   const enabled=Boolean(config.app_id&&config.config_id&&process.env.META_APP_SECRET);
-  res.json({enabled,app_id:config.app_id,config_id:config.config_id,graph_version:graphVersion(),numbers:await connectionStatus(pool,req.restaurantId),number_code:{available:numberCodeAvailable({enabled}),status:await onboardingStatus(pool,req.restaurantId)}});
+  // Kapso (when configured) is the main way to connect: each business uses its own number, no Meta setup on our side.
+  const kapso=kapsoConfigured();
+  res.json({enabled,app_id:config.app_id,config_id:config.config_id,graph_version:graphVersion(),numbers:await connectionStatus(pool,req.restaurantId),number_code:{available:numberCodeAvailable({enabled:enabled||kapso}),status:await onboardingStatus(pool,req.restaurantId)},kapso:{enabled:kapso,numbers:kapso?await kapsoStatus(pool,req.restaurantId):[]}});
+ });
+ // Connect WhatsApp through Kapso: a hosted setup page for this business, then back to the dashboard.
+ router.post('/restaurants/:restaurantId/whatsapp/kapso/link',rateLimit({windowMs:10*60000,max:10,name:'wa-kapso-link'}),async(req,res)=>{
+  try{
+   const result=await createSetupLink(pool,req.restaurantId);
+   await audit(pool,{actorUserId:req.user.id,restaurantId:req.restaurantId,action:'whatsapp.kapso_setup_link'});
+   res.json(result);
+  }catch(error){
+   console.warn('Kapso setup link failed for restaurant #'+req.restaurantId+': '+String(error.message).slice(0,160));
+   res.status(error.status||502).json({error:error.status&&error.status<500?error.message:'Could not start WhatsApp setup. Please try again in a minute.'});
+  }
+ });
+ router.post('/restaurants/:restaurantId/whatsapp/kapso/confirm',rateLimit({windowMs:10*60000,max:20,name:'wa-kapso-confirm'}),express.json({limit:'4kb'}),async(req,res)=>{
+  try{
+   const result=await confirmFromRedirect(pool,req.restaurantId,req.body||{});
+   await audit(pool,{actorUserId:req.user.id,restaurantId:req.restaurantId,action:'whatsapp.kapso_connected:'+String(result.phone_number_id).slice(-6)});
+   console.log('WhatsApp connected through Kapso for restaurant #'+req.restaurantId);
+   const {restaurantId,...body}=result;
+   res.json(body);
+  }catch(error){
+   console.warn('Kapso confirm failed for restaurant #'+req.restaurantId+': '+String(error.message).slice(0,160));
+   res.status(error.status||502).json({error:error.status&&error.status<500?error.message:'Could not confirm the WhatsApp connection yet. Refresh in a minute.'});
+  }
  });
  // Order alerts on the owner's phone (Web Push).
  router.get('/restaurants/:restaurantId/push',async(req,res)=>{
@@ -262,7 +289,7 @@ export function operationsRouter(pool) {
    const v=/^v[0-9]{1,2}[.][0-9]{1,2}$/.test(process.env.WHATSAPP_GRAPH_VERSION||'')?process.env.WHATSAPP_GRAPH_VERSION:'v23.0';
    const info=await fetch('https://graph.facebook.com/'+v+'/'+encodeURIComponent(proof.media_id),{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)});
    const meta=await info.json().catch(()=>({}));
-   if(!info.ok||typeof meta.url!=='string'||!/^https:[/][/][a-z0-9.-]+[.](fbsbx|facebook|whatsapp)[.](com|net)[/]/i.test(meta.url))return res.status(410).json({error:'WhatsApp no longer has this screenshot (Meta keeps media for a limited time)'});
+   if(!info.ok||typeof meta.url!=='string'||!isWhatsAppMediaUrl(meta.url))return res.status(410).json({error:'WhatsApp no longer has this screenshot (Meta keeps media for a limited time)'});
    const file=await fetch(meta.url,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(20000)});
    const type=String(meta.mime_type||proof.mime_type||'image/jpeg').split(';')[0];
    if(!file.ok||!/^image[/](jpeg|png|webp)$/.test(type))return res.status(410).json({error:'Screenshot unavailable'});

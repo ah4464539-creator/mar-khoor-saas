@@ -93,10 +93,54 @@
     return form;
   }
 
+  // Kapso: the business connects its own number on Kapso's hosted page (it can keep the WhatsApp Business app).
+  const KAPSO_ERRORS = {
+    facebook_auth_failed: 'Facebook login was cancelled. You can try again any time.',
+    phone_verification_failed: 'The number could not be verified. Check the code from WhatsApp/SMS and try again.',
+    waba_limit_reached: 'Your Facebook business has too many WhatsApp accounts. Remove one in WhatsApp Manager, then try again.',
+    token_exchange_failed: 'Facebook did not finish the connection. Please try again.',
+    link_expired: 'That setup link expired. Click the button again for a new one.',
+    already_used: 'That setup link was already used. Click the button again for a new one.',
+  };
+  const RETURN_KEYS = ['wa', 'setup_link_id', 'status', 'phone_number_id', 'business_account_id', 'provisioned_phone_number_id', 'display_phone_number', 'error_code'];
+  function renderKapso(box, button, status) {
+    const linked = config.kapso.numbers?.[0];
+    box.hidden = false; button.hidden = false; button.disabled = false;
+    button.textContent = linked ? 'Connect another WhatsApp number' : 'Connect your WhatsApp number';
+    note(box);
+    if (linked) text(status, '✅ Connected: ' + (linked.display_phone_number || 'WhatsApp number') + (linked.verified_name ? ' · ' + linked.verified_name : '') + '. AI replies are on.');
+    else text(status, 'Takes about 3 minutes. Use your existing business number: you can keep using the WhatsApp Business app on it. You log in with Facebook, confirm the number, and Mar-Khoor turns on the AI.');
+    const form = box.querySelector('.wa-otp'); if (form) form.hidden = true;
+  }
+  async function kapsoConnect(box) {
+    const status = box.querySelector('.wa-connect-status'), button = box.querySelector('button');
+    button.disabled = true; text(status, 'Opening WhatsApp setup…');
+    try {
+      const r = await ctx.api('/api/restaurants/' + ctx.restaurantId + '/whatsapp/kapso/link', { method: 'POST' });
+      if (!/^https:\/\//.test(r?.url || '')) throw Error('Could not start WhatsApp setup. Please try again.');
+      window.location.assign(r.url);
+    } catch (error) { text(status, error.message || 'Could not start WhatsApp setup. Please try again.'); button.disabled = false; }
+  }
+  // Back from Kapso: ?wa=connected&setup_link_id=…&phone_number_id=… or ?wa=failed&error_code=…
+  async function kapsoReturn() {
+    const q = new URLSearchParams(window.location.search);
+    const outcome = q.get('wa');
+    if (outcome !== 'connected' && outcome !== 'failed') return null;
+    const kept = new URLSearchParams([...q].filter(([k]) => !RETURN_KEYS.includes(k))).toString();
+    window.history.replaceState(null, '', window.location.pathname + (kept ? '?' + kept : '') + window.location.hash);
+    if (outcome === 'failed') return KAPSO_ERRORS[q.get('error_code')] || 'WhatsApp was not connected. You can try again any time.';
+    try {
+      const r = await ctx.api('/api/restaurants/' + ctx.restaurantId + '/whatsapp/kapso/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ setup_link_id: q.get('setup_link_id'), phone_number_id: q.get('phone_number_id') }) });
+      return '✅ Connected: ' + (r.display_phone_number || 'your WhatsApp number') + '. AI replies are on. Send it a message to try it.';
+    } catch (error) { return error.message || 'Your number is connecting. Refresh this page in a minute.'; }
+  }
+
   function render() {
     for (const box of $$('[data-wa-connect]')) {
       const button = box.querySelector('button'), status = box.querySelector('.wa-connect-status');
       if (!config) { button.disabled = true; text(status, 'Loading…'); continue; }
+      if (config.kapso?.enabled) { renderKapso(box, button, status); continue; }
       const linked = config.numbers?.[0];
       const codeOn = Boolean(config.number_code?.available), codeDone = config.number_code?.status?.status === 'registered';
       box.hidden = !config.enabled && !linked && !codeOn;
@@ -131,7 +175,7 @@
       await refresh(false);
     } catch (error) {
       text(status, error.message || 'Connection failed. Please try again.');
-    } finally { button.disabled = !config?.enabled; }
+    } finally { button.disabled = !(config?.enabled || config?.kapso?.enabled); }
   }
 
   async function refresh(draw = true) {
@@ -145,9 +189,16 @@
       ctx = context;
       for (const box of $$('[data-wa-connect]')) {
         if (box.dataset.ready) continue; box.dataset.ready = '1';
-        box.querySelector('button').addEventListener('click', () => connect(box));
+        box.querySelector('button').addEventListener('click', () => (config?.kapso?.enabled ? kapsoConnect(box) : connect(box)));
       }
-      return refresh();
+      return (async () => {
+        const message = await kapsoReturn();
+        await refresh();
+        if (message) {
+          $$('[data-wa-connect] .wa-connect-status').forEach(s => { s.textContent = message; });
+          $$('[data-wa-connect]').find(b => !b.hidden && b.offsetParent)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      })();
     },
   };
 })();
