@@ -23,10 +23,10 @@ test('billing cart picks a new local number first; own phone system is the other
   assert.ok(block.indexOf('value="new"') < block.indexOf('value="own"'));
 });
 
-test('dashboard: local number card comes before the own-line card, which opens from a link', () => {
+test('dashboard: local number card only; the own-line card shows just a line connected earlier', () => {
   assert.ok(html.indexOf('id="local-number-card"') < html.indexOf('id="own-line-card"'));
-  assert.match(html, /id="show-own-line"/);
-  assert.match(js, /card\.hidden = Boolean\(data\.paused\) \|\| setupCountry === 'PK';/);
+  assert.doesNotMatch(html, /id="show-own-line"/);
+  assert.match(js, /card\.hidden = Boolean\(data\.paused\) \|\| setupCallingPaused;/);
   const own = readFileSync('public/own-line.js', 'utf8');
-  assert.match(own, /card\.dataset\.wanted !== '1'/);
+  assert.match(own, /card\.hidden = !data\.line;/);
 });

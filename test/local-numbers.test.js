@@ -184,6 +184,16 @@ test('quote: no local number -> clear message, no US fallback', async () => {
   assert.equal(db.request.status, 'unavailable');
 });
 
+test('quote: Telnyx "no coverage" (e.g. Pakistan) is shown as not offered, not as an outage', async () => {
+  const db = fakeDb({ restaurant: { id: 7, name: 'Urban Cafe', country_code: 'PK', currency: 'PKR' } });
+  const fetcher = async () => ({ ok: false, status: 400, json: async () => ({ errors: [{ detail: 'No coverage found in the specified country based on the provided search parameters.' }] }) });
+  const result = await quoteLocalNumber(db, 7, deps({ fetcher }));
+  assert.equal(result.status, 200);
+  assert.equal(result.body.local_number.status, 'unavailable');
+  assert.equal(result.body.local_number.message, LOCAL_UNAVAILABLE_MESSAGE);
+  assert.equal(db.request.status, 'unavailable');
+});
+
 test('quote: a country route set to unavailable or another provider is not offered', async () => {
   const db = fakeDb({ route: { provider: 'telnyx', mode: 'unavailable' } });
   const fake = telnyx({ numbers: { 'GR:local': [offer('+302101234567')] } });
