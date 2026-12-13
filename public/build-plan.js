@@ -70,7 +70,7 @@ function render() {
       if (plan.limits?.[metric] != null) list.append(el('li', plan.limits[metric].toLocaleString() + ' ' + label + ' / month'));
     }
     const number = plan.dedicated_number;
-    if (number?.available === false) list.append(el('li', 'AI answers calls on your own number (no number fee)'));
+    if (number?.available === false) list.append(el('li', 'AI phone number: not available in your country yet', 'muted-line'));
     else if (number?.included) list.append(el('li', 'Dedicated AI phone number included'));
     else if (number?.addon_price_minor != null) list.append(el('li', 'Dedicated AI phone number: +' + money(number.addon_price_minor, plan.currency) + ' / month', 'muted-line'));
     else if (number) list.append(el('li', 'Dedicated AI phone number: optional add-on', 'muted-line'));

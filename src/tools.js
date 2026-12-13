@@ -102,7 +102,7 @@ export function toolCartLines(catalog, { tools, cycle, numberMode }) {
   }
   if (numberMode === 'new') {
     const calling = catalog.find(item => item.key === 'calling');
-    if (!calling?.number?.available) return { error: 'A new number is not available. Connect your own number instead.' };
+    if (!calling?.number?.available) return { error: 'A new AI phone number is not available right now.' };
     lines.push({ key: 'number', name: 'Dedicated AI phone number', amount_minor: calling.number.price_minor[cycle] });
   }
   if (lines.some(line => !Number.isSafeInteger(line.amount_minor) || line.amount_minor < 1)) return { error: 'These tools have no confirmed price in your currency yet' };

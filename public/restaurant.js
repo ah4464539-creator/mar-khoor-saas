@@ -1055,7 +1055,7 @@ function planPrice(plan, cycle) {
 function numberLine(plan) {
  const number = plan.dedicated_number;
  if (!number) return '';
- if (number.available === false) return 'AI answers calls on your own number (no number fee)';
+ if (number.available === false) return 'AI phone number: not available in your country yet';
  if (number.included) return 'Dedicated AI phone number included';
  if (number.addon_price_minor == null) return 'Dedicated AI phone number: optional add-on';
  return 'Dedicated AI phone number: +' + money(number.addon_price_minor, plan.currency) + ' / month add-on';
@@ -1148,13 +1148,13 @@ function renderUsage(data) {
 // system (SIM gateway, landline adapter, PBX) stays available as the second choice.
 const CALL_MODE_TEXT = { forward:'Get a local AI number from us (recommended)', import:'I already have a phone system (SIM gateway, landline adapter or PBX)', new:'Get a local AI number from us (recommended)' };
 const OWN_NUMBER_HINT = 'Recommended: a local AI number in your country. Customers call it, or you forward your current number to it at local rates. You see the monthly price before anything is bought; some countries ask for an address or ID first.';
-const OWN_NUMBER_HINT_PK = 'Recommended in Pakistan: put a spare SIM, a PTCL line or your office number on the AI Caller ("Connect my own number"). The call minutes are included, there is no number fee and no documents are needed. A new Pakistani number from us adds a monthly fee, needs CNIC and address documents, and approval can take days.';
 function adaptCallOptions() {
  const select = setupForm.elements.ai_caller_mode, hint = document.querySelector('#setup-call-hint');
  if (!select || !hint) return;
  for (const option of select.options) option.textContent = CALL_MODE_TEXT[option.value];
  hint.hidden = false;
- hint.textContent = setupCountry === 'PK' ? OWN_NUMBER_HINT_PK : OWN_NUMBER_HINT;
+ // Owner decision (13 Dec 2026): AI Calling uses a virtual number from us only (no own SIM / PBX option).
+ hint.textContent = OWN_NUMBER_HINT;
 }
 // "Forward my calls" (and a new number): the AI number is always local to the business's country.
 // The panel shows its monthly price in the owner's currency and the documents the phone company needs.
@@ -1163,10 +1163,7 @@ function showLocalNumber() {
  if (!box || !window.mkLocalNumber) return;
  const mode = setupForm.elements.ai_caller_mode?.value;
  if (setupForm.elements.ai_caller_skip?.checked || (mode !== 'forward' && mode !== 'new')) { box.replaceChildren(); return; }
- window.mkLocalNumber.render(box, { api, restaurantId, onUseOwn: () => {
-  const select = setupForm.elements.ai_caller_mode;
-  if (select) { select.value = 'import'; select.dispatchEvent(new Event('change', { bubbles: true })); }
- } });
+ window.mkLocalNumber.render(box, { api, restaurantId });
 }
 // AI Calling is "coming soon" in some countries (Pakistan for now, AI_CALLING_PAUSED_COUNTRIES on the server).
 const AI_CALLING_PAUSED_TEXT = 'AI Calling is coming soon in your country. Your website, WhatsApp AI and bookings work now.';
@@ -1272,7 +1269,7 @@ async function showLocalNumberCard() {
   const status = data.local_number?.status;
   // Shown to every business (the default way to get AI calls), except where AI Calling is paused.
   card.hidden = Boolean(data.paused) || setupCallingPaused;
-  if (!card.hidden) window.mkLocalNumber.render(box, { api, restaurantId, onUseOwn: showOwnLine });
+  if (!card.hidden) window.mkLocalNumber.render(box, { api, restaurantId });
  } catch { card.hidden = true; }
 }
 

@@ -19,7 +19,7 @@ import { numberSalesEnabled, NUMBER_SALES_OFF_MESSAGE } from './number-sales.js'
 import { getUsdRates } from './fx-rates.js';
 import { numberSalesAllowedIn } from './launch-mode.js';
 
-export const LOCAL_UNAVAILABLE_MESSAGE = 'Local number not available - use Connect my own number (SIM gateway / PBX) instead';
+export const LOCAL_UNAVAILABLE_MESSAGE = 'A local AI number is not available in your country yet. Please check again later.';
 export const PREFERRED_TYPES = Object.freeze(['local', 'national']);
 export const QUOTE_TTL_MS = 15 * 60 * 1000; // Telnyx only sells numbers from a recent search
 export const MAX_DOCUMENT_BYTES = 700 * 1024; // keeps the base64 upload under the 1 MB JSON limit
@@ -111,7 +111,7 @@ export function pickLocal(candidates, { maxMonthlyUsd, maxUpfrontUsd }) {
   return null;
 }
 
-const PK_ADVICE = 'In Pakistan a local number from us needs CNIC and address documents, approval can take days, and it adds a monthly number fee. With "Connect my own number" you keep your SIM or PTCL line: no number fee, and calls stay on your local network.';
+const PK_ADVICE = 'In Pakistan a local number needs CNIC and address documents, and approval can take a few days. You see the monthly price before anything is bought.';
 
 function publicView(row, extra = {}) {
   if (!row) return { status: 'none', ...extra };

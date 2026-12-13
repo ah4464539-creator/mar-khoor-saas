@@ -33,7 +33,7 @@ test('the single-tool cart has no new-number option and refuses one', () => {
     const calling = catalog.find(tool => tool.key === 'calling');
     assert.equal(calling.number.available, false);
     assert.equal(calling.number.price_minor, null);
-    assert.match(toolCartLines(catalog, { tools: ['calling'], cycle: 'monthly', numberMode: 'new' }).error, /own number/);
+    assert.match(toolCartLines(catalog, { tools: ['calling'], cycle: 'monthly', numberMode: 'new' }).error, /not available/);
     assert.equal(toolCartLines(catalog, { tools: ['calling'], cycle: 'monthly', numberMode: 'own' }).lines.length, 1);
   }
   assert.equal(toolCatalog('USD', 'US', { env: { VOICE_AUTOPROVISION_ENABLED: '1' } }).find(tool => tool.key === 'calling').number.available, true);
@@ -43,11 +43,11 @@ test('a plan order asking for a new number is refused before any database work',
   const pool = { execute: async () => { throw new Error('must not touch the database'); }, query: async () => { throw new Error('must not touch the database'); } };
   const result = await createPlanOrder(pool, 4, { features: ['voice'], numberMode: 'new' }, { env: {} });
   assert.equal(result.status, 409);
-  assert.match(result.body.error, /own number/);
+  assert.match(result.body.error, /not available/);
 });
 
 test('setup cannot ask for a new number; own number and forwarding still work', () => {
-  assert.match(validateSetup({ ai_caller: { mode: 'new', value: '+923001234567' } }, {}).error, /own number/);
+  assert.match(validateSetup({ ai_caller: { mode: 'new', value: '+923001234567' } }, {}).error, /not available/);
   assert.equal(validateSetup({ ai_caller: { mode: 'import', value: '+923001234567' } }, {}).error, undefined);
   assert.equal(validateSetup({ ai_caller: { mode: 'forward', value: '+923001234567' } }, {}).error, undefined);
   assert.equal(validateSetup({ ai_caller: { mode: 'new', value: '+923001234567' } }, { VOICE_AUTOPROVISION_ENABLED: '1' }).error, undefined);

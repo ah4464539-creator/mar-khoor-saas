@@ -33,16 +33,18 @@
     const status = el('p', 'small', ''); status.setAttribute('role', 'status');
     box.replaceChildren(card);
 
+    // Only offered when the dashboard passes onUseOwn (the own-number option is switched off for now).
     const ownButton = () => {
+      if (!opts.onUseOwn) return '';
       const b = el('button', 'btn btn-quiet btn-sm', 'Use Connect my own number');
       b.type = 'button';
-      b.addEventListener('click', () => opts.onUseOwn?.());
+      b.addEventListener('click', () => opts.onUseOwn());
       return b;
     };
     const advice = data => { if (data?.advice) card.append(el('p', 'hint', data.advice)); };
 
     function showUnavailable(data) {
-      card.replaceChildren(el('strong', null, 'Local AI number'), el('p', 'hint', data?.message || 'Local number not available - use Connect my own number (SIM gateway / PBX) instead'));
+      card.replaceChildren(el('strong', null, 'Local AI number'), el('p', 'hint', data?.message || 'A local AI number is not available in your country yet. Please check again later.'));
       advice(data);
       card.append(ownButton());
     }
@@ -53,7 +55,7 @@
       card.append(el('p', null, 'Documents: ' + (REVIEW[data.requirements_status] || data.requirements_status) + '.'));
       if (data.number) card.append(el('p', null, 'Number ' + data.number.phone_number + ': ' + (NUMBER[data.number.status] || data.number.status) + '.'));
       else card.append(el('p', 'hint', 'The number is bought and connected right after your plan payment is confirmed.'));
-      if (data.requirements_status === 'declined') card.append(el('p', 'hint', 'The phone company declined the documents. Contact support to send new ones, or use your own number.'), ownButton());
+      if (data.requirements_status === 'declined') card.append(el('p', 'hint', 'The phone company declined the documents. Contact support to send new ones.'), ownButton());
     }
 
     function showStart(data) {
