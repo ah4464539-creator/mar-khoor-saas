@@ -177,6 +177,11 @@ test('Kapso webhooks over HTTP: signatures are required', async () => {
     const ok = await post('whatsapp', body, sign(body));
     assert.equal(ok.status, 202);
     assert.deepEqual(await ok.json(), { received: true, processed: 0 });
+    // A large history-sync chunk (over the old 256kb limit) is accepted and ignored, not answered with 413.
+    const history = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field: 'history', value: { messaging_product: 'whatsapp', metadata: { phone_number_id: '1234567890' }, history: [{ threads: [{ id: '923000000000', messages: [{ id: 'wamid.old', from: '923000000000', type: 'text', text: { body: 'x'.repeat(600000) } }] }] }] } }] }] });
+    const big = await post('whatsapp', history, sign(history));
+    assert.equal(big.status, 202);
+    assert.deepEqual(await big.json(), { received: true, processed: 0 });
     // Meta's own signature header is not accepted on the Kapso route.
     assert.equal((await fetch(base + 'whatsapp', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-hub-signature-256': 'sha256=' + sign(body) }, body })).status, 401);
     const project = JSON.stringify({ phone_number_id: '1234567890', project: { id: 'someone-else' }, customer: { id: CUSTOMER } });

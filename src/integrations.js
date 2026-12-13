@@ -205,7 +205,8 @@ export function integrationRouter(pool){
  });
 
  // Numbers connected through Kapso: Kapso forwards the raw Meta webhook, signed with KAPSO_WEBHOOK_SECRET.
- router.post('/webhooks/kapso/whatsapp',express.raw({type:'application/json',limit:'256kb'}),async(req,res)=>{
+ // History sync chunks (field "history", ignored by the handler) can be several MB: accept them so Kapso gets a 2xx instead of 413 retries.
+ router.post('/webhooks/kapso/whatsapp',express.raw({type:'application/json',limit:'8mb'}),async(req,res)=>{
   if(!process.env.KAPSO_WEBHOOK_SECRET)return res.status(503).json({error:'Not configured'});
   if(!verifyKapsoSignature(req.body,req.get('x-webhook-signature'))){console.warn('Kapso WhatsApp webhook: signature rejected');return res.sendStatus(401);}
   return handleWhatsAppEvent(req,res);
