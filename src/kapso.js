@@ -180,8 +180,13 @@ export function verifyKapsoSignature(rawBody, signature, env = process.env) {
 export async function kapsoStatus(pool, restaurantId) {
   try {
     await ensureKapsoTables(pool);
-    const [rows] = await pool.execute('SELECT k.phone_number_id,k.display_phone_number,k.verified_name,k.connected_at FROM whatsapp_kapso_numbers k JOIN whatsapp_numbers w ON w.phone_number_id=k.phone_number_id AND w.restaurant_id=k.restaurant_id AND w.active=1 WHERE k.restaurant_id=? ORDER BY k.connected_at DESC LIMIT 5', [restaurantId]);
-    return rows;
+    // Two plain queries instead of a JOIN: the two tables can have different collations on
+    // phone_number_id, and MariaDB rejects that JOIN (which made a linked number look unlinked).
+    const [rows] = await pool.execute('SELECT phone_number_id,display_phone_number,verified_name,connected_at FROM whatsapp_kapso_numbers WHERE restaurant_id=? ORDER BY connected_at DESC LIMIT 5', [restaurantId]);
+    if (!rows.length) return [];
+    const [active] = await pool.execute('SELECT phone_number_id FROM whatsapp_numbers WHERE restaurant_id=? AND active=1', [restaurantId]);
+    const on = new Set(active.map(r => String(r.phone_number_id)));
+    return rows.filter(r => on.has(String(r.phone_number_id)));
   } catch { return []; }
 }
 

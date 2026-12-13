@@ -30,7 +30,8 @@ function fakePool({ restaurants = { 4: 'Urban Cafe', 9: 'Other Place' } } = {}) 
     if (q.startsWith('INSERT INTO whatsapp_numbers')) { db.numbers.set(p[0], p[1]); return [{ affectedRows: 1 }]; }
     if (q.startsWith('INSERT INTO whatsapp_ai_settings')) { db.ai.add(p[0]); return [{ affectedRows: 1 }]; }
     if (q.startsWith('SELECT 1 FROM whatsapp_kapso_numbers')) return [db.kapsoNumbers.has(String(p[0])) ? [{ 1: 1 }] : []];
-    if (q.startsWith('SELECT k.phone_number_id')) return [[...db.kapsoNumbers].filter(([, n]) => n.restaurant_id === Number(p[0])).map(([id, n]) => ({ phone_number_id: id, display_phone_number: n.display_phone_number, verified_name: n.verified_name }))];
+    if (q.startsWith('SELECT phone_number_id,display_phone_number')) return [[...db.kapsoNumbers].filter(([, n]) => n.restaurant_id === Number(p[0])).map(([id, n]) => ({ phone_number_id: id, display_phone_number: n.display_phone_number, verified_name: n.verified_name }))];
+    if (q.startsWith('SELECT phone_number_id FROM whatsapp_numbers WHERE restaurant_id=? AND active=1')) return [[...db.numbers].filter(([, r]) => r === Number(p[0])).map(([id]) => ({ phone_number_id: id }))];
     if (q.startsWith('SELECT token_enc')) return [[]];
     throw Error('unexpected SQL in test: ' + q.slice(0, 80));
   };
