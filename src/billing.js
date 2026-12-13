@@ -132,7 +132,7 @@ export function billingRouter(pool, { config = billingConfig(), stripe = createS
       if (freeChosen.length && freeChosen.length !== choice.value.tools.length)
         return res.status(409).json({ error: 'Free test tools are activated on their own. Untick the paid tools first.' });
       if (freeChosen.length) {
-        if (choice.value.numberMode === 'new') return res.status(409).json({ error: 'A new number is not available. Connect your own number instead.' });
+        if (choice.value.numberMode === 'new') return res.status(409).json({ error: 'A new AI phone number is not available right now.' });
         try {
           await ensureToolsTable(pool);
           const owned = (await activeTools(pool, req.restaurant.id)).filter(row => row.status === 'active').map(row => row.tool_key);

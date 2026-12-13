@@ -46,7 +46,8 @@
     const card = $('own-line-card');
     if (!card) return;
     // Second choice after a local AI number: shown when a line is connected or the owner asked for it.
-    card.hidden = !data.available ? !data.line && !data.paused : !data.line && !data.paused && card.dataset.wanted !== '1';
+    // The own-number option is switched off (owner, 13 Dec 2026): the card only shows a line connected earlier.
+    card.hidden = !data.line;
     // AI Calling "coming soon" in this country (Pakistan for now): show why, hide the form.
     $('own-line-form').hidden = Boolean(data.paused);
     if (data.paused) { $('own-line-note').textContent = data.paused_message; $('own-line-details').replaceChildren(); return; }

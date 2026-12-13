@@ -9,4 +9,4 @@ export function numberSalesEnabled(env = process.env) {
   return env.VOICE_AUTOPROVISION_ENABLED === '1';
 }
 
-export const NUMBER_SALES_OFF_MESSAGE = 'New numbers are not sold right now. Connect your own number (a spare SIM, a landline or your office phone system) for AI calling.';
+export const NUMBER_SALES_OFF_MESSAGE = 'New AI phone numbers are not available right now. Please check again later.';

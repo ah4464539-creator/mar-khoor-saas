@@ -257,7 +257,7 @@
   <section class="card card-pad bk-card"><div class="card-head"><div><h2>AI phone calls</h2><p class="small muted">The AI Caller answers your number. Set the reception phone it transfers callers to.</p></div></div>
    <div class="bk-inline"><input class="input" id="ai-transfer" type="tel" maxlength="20" placeholder="+ country code and number"><button type="button" class="btn btn-ghost btn-sm" id="ai-transfer-save">Save</button></div>
    <p class="small" id="ai-transfer-note"></p></section>
-  <section class="card card-pad bk-card" id="local-number-card" hidden><div class="card-head"><div><h2>Local AI number</h2><p class="small muted">A phone number in your own country that the AI answers. Customers call it directly, or you forward your old number to it (a local call). You see the monthly price before anything is bought.</p></div></div><div id="local-number-status" translate="yes"></div><p class="small muted"><button type="button" class="link-button" id="show-own-line">Already have a phone system (SIM gateway, landline adapter or PBX)? Connect it instead</button></p></section>
+  <section class="card card-pad bk-card" id="local-number-card" hidden><div class="card-head"><div><h2>Local AI number</h2><p class="small muted">A phone number in your own country that the AI answers. Customers call it directly, or you forward your old number to it (a local call). You see the monthly price before anything is bought.</p></div></div><div id="local-number-status" translate="yes"></div></section>
   <section class="card card-pad bk-card own-line-card" id="own-line-card" hidden><div class="card-head"><div><h2>Use your own number</h2><p class="small muted">Keep your existing number (any country). Connect a spare SIM, a landline or your office phone system, and the AI answers calls on it. No new number to buy.</p></div></div>
    <div id="own-line-form" class="own-line-form">
     <label class="field"><span>Your number (with country code)</span><input class="input" id="own-line-phone" type="tel" maxlength="20" placeholder="+923001234567"></label>
@@ -392,7 +392,7 @@
      <div class="billing-plans" id="billing-tools"></div>
      <div class="field" id="tool-number-field" hidden><span class="small"><strong>AI Calling number</strong></span>
       <label class="check"><input type="radio" name="call_number" value="new" checked> <span>Get a local AI number from us (recommended) <small class="muted" id="tool-number-price"></small></span></label>
-      <label class="check"><input type="radio" name="call_number" value="own"> <span>I already have a phone system <small class="muted">· SIM gateway, landline adapter or PBX</small></span></label>
+      <label class="check" hidden><input type="radio" name="call_number" value="own"> <span>I already have a phone system <small class="muted">· SIM gateway, landline adapter or PBX</small></span></label>
       <p class="small muted" id="tool-number-hint" hidden></p>
      </div>
     </fieldset>
@@ -617,7 +617,6 @@
 <div class="field"><label for="setup-call">Number customers call today</label><input class="input" id="setup-call" data-phone name="ai_caller_value" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" placeholder="+92 42 1234567"></div>
 <div class="field"><label for="setup-call-mode">How to connect</label><select class="input" id="setup-call-mode" name="ai_caller_mode">
 <option value="forward" selected>Get a local AI number from us (recommended)</option>
-<option value="import">I already have a phone system (SIM gateway, landline adapter or PBX)</option>
 </select></div>
 <p class="hint" id="setup-call-hint" hidden></p>
 <div id="setup-local-number" translate="yes"></div>
@@ -701,7 +700,7 @@
 <script src="/online-payments.js?v=20261126-2"></script>
 <script src="/phone-input.js?v=20261128-2"></script>
 <script src="/privacy-settings.js?v=20261126-1"></script>
-<script src="/own-line.js?v=20261208-number"></script>
+<script src="/own-line.js?v=20261213-virtual"></script>
 <script src="/whatsapp-connect.js?v=20261213-1"></script>
 <script src="/call-forwarding.js?v=20261122-1"></script>
 <script src="/local-number.js?v=20261203-1"></script>
@@ -710,7 +709,7 @@
 <script src="/bookings.js?v=20261122-12"></script>
 <script src="/call-history.js?v=20261126-1"></script>
 <script src="/broadcasts.js?v=20261211-1"></script>
-<script type="module" src="/restaurant.js?v=20261213-calling"></script>
+<script type="module" src="/restaurant.js?v=20261213-virtual"></script>
 <script>document.getElementById("login-show-password")?.addEventListener("change",function(){document.getElementById("password").type=this.checked?"text":"password"});</script>
 <script src="/side-motion.js?v=20261128-1" defer></script>
 <script src="/motion.js?v=20261129-theme" defer></script>

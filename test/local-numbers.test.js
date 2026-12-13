@@ -200,12 +200,12 @@ test('quote: the country price set by the platform is shown when it is above the
   assert.equal(db.request.provider_monthly_usd_cents, 150);
 });
 
-test('quote: Pakistan explains why the own number is cheaper', async () => {
+test('quote: Pakistan explains the documents and price', async () => {
   const db = fakeDb({ restaurant: { id: 9, name: 'Karahi', country_code: 'PK', currency: 'PKR' } });
   const fake = telnyx({ numbers: { 'PK:local': [offer('+924212345678', '10')] } });
   const q = (await quoteLocalNumber(db, 9, deps(fake))).body.local_number;
   assert.equal(q.own_number_recommended, true);
-  assert.match(q.advice, /Connect my own number/);
+  assert.match(q.advice, /CNIC/);
   assert.deepEqual(q.monthly, { currency: 'PKR', minor: 280000 });
 });
 
@@ -337,7 +337,7 @@ test('purchase: no local number left -> unavailable message, never another count
   const fake = telnyx({ numbers: { 'US:local': [offer('+12025550100')] } });
   const result = await provisionSubscriptionNumber(db, 7, purchaseDeps(fake));
   assert.equal(result.status, 'unavailable');
-  assert.match(result.detail, /Local number not available - use Connect my own number \(SIM gateway \/ PBX\) instead/);
+  assert.match(result.detail, /not available in your country yet/);
   assert.ok(!fake.calls.some(c => c.path === '/v2/number_orders'));
   assert.ok(fake.calls.every(c => c.query.get('filter[country_code]') !== 'US'));
 });

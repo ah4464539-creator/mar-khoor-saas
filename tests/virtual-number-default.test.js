@@ -7,10 +7,10 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync('public/restaurant.html', 'utf8');
 const js = readFileSync('public/restaurant.js', 'utf8');
 
-test('setup wizard offers a local AI number first and selected, own phone system second', () => {
+test('setup wizard offers only a local AI number (own phone system switched off)', () => {
   const select = html.slice(html.indexOf('id="setup-call-mode"'), html.indexOf('</select>', html.indexOf('id="setup-call-mode"')));
   const options = [...select.matchAll(/<option value="(\w+)"/g)].map(m => m[1]);
-  assert.deepEqual(options, ['forward', 'import']);
+  assert.deepEqual(options, ['forward']);
   assert.match(select, /<option value="forward" selected>Get a local AI number from us \(recommended\)/);
   assert.match(js, /if \(callMode && !setupData\.integrations\.some\(item => item\.kind === 'ai_caller' && item\.mode\)\) callMode\.value = 'forward';/);
   assert.match(js, /hint\.hidden = false;/);
