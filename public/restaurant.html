@@ -163,6 +163,7 @@
   <label class="order-filter"><span class="visually-hidden">Status</span><select id="owner-order-status" class="input"><option value="">All statuses</option><option>pending</option><option>accepted</option><option>preparing</option><option>ready</option><option>completed</option><option>cancelled</option></select></label>
  </div>
  <p class="small muted order-hint">New orders appear here automatically from your website, WhatsApp and AI calls.</p>
+ <section class="card card-pad" id="refund-requests" aria-live="polite" hidden></section>
  <div id="orders" class="order-board" aria-live="polite"></div>
   </div>
   <aside class="order-side" aria-label="Payment methods and app">
@@ -716,7 +717,8 @@
 <script src="/bookings.js?v=20261213-aipages"></script>
 <script src="/call-history.js?v=20261126-1"></script>
 <script src="/broadcasts.js?v=20261211-1"></script>
-<script type="module" src="/restaurant.js?v=20261213-virtual"></script>
+<script src="/order-refunds.js?v=20261213-1"></script>
+<script type="module" src="/restaurant.js?v=20261213-refunds"></script>
 <script>document.getElementById("login-show-password")?.addEventListener("change",function(){document.getElementById("password").type=this.checked?"text":"password"});</script>
 <script src="/side-motion.js?v=20261128-1" defer></script>
 <script src="/motion.js?v=20261129-theme" defer></script>

@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import { REQUEST_REFUND_TOOL, requestRefundFromWhatsApp } from './order-refunds.js';
+import { notifyActivity } from './web-push.js';
 import { getPilotIds, workerSwitch } from './whatsapp-pilot.js';
 import { tokenForNumber } from './whatsapp-signup-core.js';
 import { ensureToolsTable } from './tools.js';
@@ -181,7 +183,7 @@ export async function processWhatsAppAIJobs(pool,{fetcher=fetch,restaurantId=nul
     };
     // Tools: food orders (restaurants), and bookings when the business takes them. The AI may check
     // free times a few times before it proposes; every proposal is re-checked by the system.
-    const tools=[...(food?[PROPOSE_ORDER_TOOL]:[]),...(bctx?.ready?[CHECK_AVAILABILITY_TOOL,PROPOSE_BOOKING_TOOL,MY_BOOKINGS_TOOL,CANCEL_BOOKING_TOOL,RESCHEDULE_BOOKING_TOOL]:[]),...(typeof pool.query==='function'?[TALK_TO_STAFF_TOOL]:[])];
+    const tools=[...(food?[PROPOSE_ORDER_TOOL]:[]),...(bctx?.ready?[CHECK_AVAILABILITY_TOOL,PROPOSE_BOOKING_TOOL,MY_BOOKINGS_TOOL,CANCEL_BOOKING_TOOL,RESCHEDULE_BOOKING_TOOL]:[]),...(typeof pool.query==='function'?[TALK_TO_STAFF_TOOL]:[]),...(food&&typeof pool.query==='function'?[REQUEST_REFUND_TOOL]:[])];
     let convo=messages;
     for(let round=0;round<4&&replyText===null;round++){
      const out=await ask({messages:convo,tools,tool_choice:'auto'});
@@ -203,6 +205,11 @@ export async function processWhatsAppAIJobs(pool,{fetcher=fetch,restaurantId=nul
       else if(name==='my_bookings'&&bctx?.ready)results.push({id:call.id,content:{bookings:await myBookings(pool,job.restaurant_id,job.sender)}});
       else if(name==='cancel_booking'&&bctx?.ready)results.push({id:call.id,content:args.confirmed===true?await cancelByCustomer(pool,job.restaurant_id,job.sender,args.booking_id,'WhatsApp'):{error:'Ask the customer to confirm first'}});
       else if(name==='reschedule_booking'&&bctx?.ready)results.push({id:call.id,content:args.confirmed===true?await rescheduleByCustomer(pool,job.restaurant_id,job.sender,args,'WhatsApp'):{error:'Ask the customer to confirm first'}});
+      else if(name==='request_refund'&&food){
+       const filed=await requestRefundFromWhatsApp(pool,{restaurantId:job.restaurant_id,customer:job.sender,orderId:args.order_id,reason:args.reason,note:args.details});
+       if(filed.ok&&!filed.already_requested)notifyActivity(pool,job.restaurant_id,'payments',{title:'↩ Refund request',body:'Order #'+filed.order_id+' — the customer asked for a refund on WhatsApp.',url:'/restaurant.html#order-desk',tag:'refund-'+filed.order_id}).catch(()=>{});
+       results.push({id:call.id,content:filed});
+      }
       else if(name==='talk_to_staff'){await startHandover(pool,job,args.reason);results.push({id:call.id,content:{ok:true,say:'Tell the customer a person from the business will reply here shortly.'}});}
       else results.push({id:call.id,content:{error:'Unknown tool'}});
      }

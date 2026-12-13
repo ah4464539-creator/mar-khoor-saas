@@ -13,19 +13,21 @@ import { vapidKeys, saveSubscription, removeSubscription, deviceCount, pushToRes
 import { getSignupConfig, completeSignup, connectionStatus, tokenForNumber, graphVersion } from './whatsapp-signup-core.js';
 import { isWhatsAppMediaUrl } from './kapso-fetch.js';
 import { kapsoConfigured, createSetupLink, confirmFromRedirect, kapsoStatus, unlinkNumber } from './kapso.js';
+import { createRefund, decideRefund, listRefunds, refundsByOrder, notifyRefund, REASONS, METHODS } from './order-refunds.js';
+import { sendText as sendWhatsAppText, money as formatMoney } from './whatsapp-orders.js';
 export function operationsRouter(pool) {
  const router=express.Router();
  const access=async(req,res,next)=>{
   const id=Number(req.params.restaurantId);
   if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:'Invalid restaurant'});
   try {
-   if(req.user.platformRole==='super_admin'){req.restaurantId=id;return next();}
+   if(req.user.platformRole==='super_admin'){req.restaurantId=id;req.memberRole='admin';return next();}
    const [rows]=await pool.execute("SELECT role FROM restaurant_members WHERE restaurant_id=? AND user_id=? LIMIT 1",[id,req.user.id]);
    // Staff (counter / reception) may work the live orders desk only; everything else stays admin-only.
    // /business/... is checked again (staff paths only) by the bookings router.
    const staffOk=rows[0]?.role==='staff'&&/^\/(orders|business)(\/|$)/.test(req.path);
    if(!rows.length||(rows[0].role!=='admin'&&!staffOk))return res.status(403).json({error:'Forbidden'});
-   req.restaurantId=id;next();
+   req.restaurantId=id;req.memberRole=rows[0].role;next();
   }catch{res.status(503).json({error:'Database unavailable'});}
  };
  router.use('/restaurants/:restaurantId',requireAuth,access);
@@ -258,7 +260,10 @@ export function operationsRouter(pool) {
    const [recent]=await pool.execute("SELECT DATE(created_at) AS day,COUNT(*) AS orders,COALESCE(SUM(CASE WHEN status='completed' THEN total_minor ELSE 0 END),0) AS completed_revenue_minor FROM orders WHERE restaurant_id=? AND created_at>=CURRENT_DATE - INTERVAL 29 DAY GROUP BY DATE(created_at) ORDER BY day DESC",[req.restaurantId]);
    const [byStatus]=await pool.execute('SELECT status,COUNT(*) AS count FROM orders WHERE restaurant_id=? GROUP BY status',[req.restaurantId]);
    const [topItems]=await pool.execute("SELECT oi.name_snapshot AS name,SUM(oi.quantity) AS quantity FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE o.restaurant_id=? AND o.status='completed' GROUP BY oi.menu_item_id,oi.name_snapshot ORDER BY quantity DESC,oi.name_snapshot LIMIT 5",[req.restaurantId]);
-   res.json({summary:counts[0],last_30_days:recent,by_status:byStatus,top_items:topItems});
+   // Sales are shown net of refunds on completed orders (src/order-refunds.js).
+   const summary={...counts[0],refunded_minor:0};
+   try{const [r]=await pool.execute("SELECT COALESCE(SUM(r.amount_minor),0) AS refunded FROM order_refunds r JOIN orders o ON o.id=r.order_id AND o.restaurant_id=r.restaurant_id WHERE r.restaurant_id=? AND r.status='refunded' AND o.status='completed'",[req.restaurantId]);summary.refunded_minor=Number(r[0]?.refunded)||0;summary.completed_revenue_minor=Math.max(0,Number(summary.completed_revenue_minor)-summary.refunded_minor);}catch{}
+   res.json({summary,last_30_days:recent,by_status:byStatus,top_items:topItems});
   }catch{res.status(503).json({error:'Analytics unavailable'});}
  });
  // Payment methods customers can choose for this restaurant.
@@ -335,7 +340,9 @@ export function operationsRouter(pool) {
    try{const [rows]=await pool.query('SELECT order_id FROM voice_order_requests WHERE restaurant_id=? AND order_id IN ('+marks+')',[req.restaurantId,...ids]);for(const r of rows)if(r.order_id)source.set(Number(r.order_id),'call');}catch{}
    return orders.map(o=>({...o,items:items.get(Number(o.id))||[],source:source.get(Number(o.id))||'website'}));
   };
-  try{const [orders]=await pool.execute(detailed,[req.restaurantId]);res.json({orders:await withDetails(await withPayments(orders))});}
+  // Returns / refunds recorded on each order (src/order-refunds.js).
+  const withRefunds=async orders=>{const map=await refundsByOrder(pool,req.restaurantId,orders.map(o=>Number(o.id)));return orders.map(o=>({...o,...(map.get(Number(o.id))||{})}));};
+  try{const [orders]=await pool.execute(detailed,[req.restaurantId]);res.json({orders:await withRefunds(await withDetails(await withPayments(orders)))});}
   catch(error){
    if(!isMissingFulfillmentSchema(error))return res.status(503).json({error:'Database unavailable'});
    try{const [orders]=await pool.execute(legacy,[req.restaurantId]);res.json({orders:await withDetails(orders)});}
@@ -368,6 +375,43 @@ export function operationsRouter(pool) {
    // Customers who turned on notifications on the tracking page (app or browser).
    notifyCustomerOrderStatus(pool,req.restaurantId,id,status).catch(()=>{});}
   catch{res.status(503).json({error:'Database unavailable'});}
+ });
+ // Returns and refunds (owner only; staff cannot give money back).
+ const ownerOnly=(req,res,next)=>req.memberRole==='admin'?next():res.status(403).json({error:'Only the business owner can make refunds.'});
+ const refundMessage=async(restaurantId,orderId,kind,amountMinor)=>{
+  let currency='PKR';try{const [r]=await pool.execute('SELECT currency FROM restaurants WHERE id=? LIMIT 1',[restaurantId]);currency=r[0]?.currency||currency;}catch{}
+  return notifyRefund(pool,{restaurantId,orderId,kind,amountText:kind==='done'?formatMoney(amountMinor,currency):''},{tokenFor:phoneId=>tokenForNumber(pool,phoneId),sendText:(token,phoneId,to,text)=>sendWhatsAppText(fetch,process.env,token,phoneId,to,text)});
+ };
+ router.get('/restaurants/:restaurantId/refunds',ownerOnly,async(req,res)=>{
+  try{res.json({refunds:await listRefunds(pool,req.restaurantId,{status:req.query.status==='all'?'all':'requested'}),reasons:REASONS,methods:METHODS});}
+  catch{res.status(503).json({error:'Refunds unavailable'});}
+ });
+ router.post('/restaurants/:restaurantId/orders/:orderId/returns',ownerOnly,rateLimit({windowMs:60000,max:20,name:'order-refund'}),express.json({limit:'4kb'}),async(req,res)=>{
+  const orderId=Number(req.params.orderId),b=req.body||{};
+  const amount=b.amount_minor===undefined||b.amount_minor===null||b.amount_minor===''?null:Number(b.amount_minor);
+  if(!Number.isSafeInteger(orderId)||orderId<1)return res.status(400).json({error:'Invalid order'});
+  try{
+   const result=await createRefund(pool,{restaurantId:req.restaurantId,orderId,amountMinor:amount,reason:b.reason,method:b.method,note:b.note,userId:req.user.id});
+   if(result.status===200){
+    await audit(pool,{actorUserId:req.user.id,restaurantId:req.restaurantId,action:'order.refund:#'+orderId});
+    result.body.customer_message=await refundMessage(req.restaurantId,orderId,'done',result.body.refund.amount_minor);
+   }
+   res.status(result.status).json(result.body);
+  }catch{res.status(503).json({error:'Refund could not be saved. Please try again.'});}
+ });
+ router.post('/restaurants/:restaurantId/refunds/:refundId/decision',ownerOnly,rateLimit({windowMs:60000,max:20,name:'order-refund'}),express.json({limit:'4kb'}),async(req,res)=>{
+  const refundId=Number(req.params.refundId),b=req.body||{};
+  const amount=b.amount_minor===undefined||b.amount_minor===null||b.amount_minor===''?null:Number(b.amount_minor);
+  if(!Number.isSafeInteger(refundId)||refundId<1)return res.status(400).json({error:'Invalid request'});
+  try{
+   const result=await decideRefund(pool,{restaurantId:req.restaurantId,refundId,action:b.action,amountMinor:amount,method:b.method,note:b.note,userId:req.user.id});
+   if(result.status===200){
+    const r=result.body.refund;
+    await audit(pool,{actorUserId:req.user.id,restaurantId:req.restaurantId,action:'order.refund_'+(r.status==='refunded'?'approved':'declined')+':#'+r.order_id});
+    result.body.customer_message=await refundMessage(req.restaurantId,r.order_id,r.status==='refunded'?'done':'declined',r.amount_minor);
+   }
+   res.status(result.status).json(result.body);
+  }catch{res.status(503).json({error:'Decision could not be saved. Please try again.'});}
  });
  return router;
 }

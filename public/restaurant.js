@@ -63,6 +63,7 @@ async function refresh(){
  for(const item of menu.items){const p=document.createElement('p'),button=document.createElement('button');p.className='owner-menu-row'+(item.active?'':' hidden-item');let thumb;try{const u=new URL(item.image_url,location.origin);if(!item.image_url||(u.protocol!=='https:'&&!(u.origin===location.origin&&u.pathname.startsWith('/media/'))))throw 0;thumb=document.createElement('img');thumb.src=u.href;thumb.alt='';thumb.loading='lazy';thumb.className='owner-menu-thumb';}catch{thumb=ownerText('span','No photo','owner-menu-thumb');}const text=ownerText('span','','owner-menu-text');text.append(ownerText('strong',item.name),ownerText('small',ownerMoney(item.price_minor)+' · '+(item.active?'Active':'Hidden')));button.type='button';button.className='btn btn-ghost btn-sm';button.textContent=item.active?'Hide':'Show';button.addEventListener('click',async()=>{try{await api('/api/restaurants/'+restaurantId+'/menu/'+item.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({...item,active:!item.active})});await refresh()}catch(e){status.textContent=e.message}});const edit=document.createElement('button');edit.type='button';edit.className='btn btn-ghost btn-sm';edit.textContent='Edit';edit.addEventListener('click',()=>editMenuItem(item));const actions=ownerText('span','','owner-menu-actions');actions.append(button,edit);p.append(thumb,text,actions);items.append(p)}
  renderOwnerInsights(analytics, menu.items);
  ownerOrders = orders.orders;
+ window.mkRefunds?.loadRequests(refundCtx());
  window.mkOwnerApp?.orders(ownerOrders);
  renderOwnerOrderActivity(ownerOrders);
  renderOwnerOrders();
@@ -72,6 +73,8 @@ const orderSearch = document.querySelector('#owner-order-search');
 const orderFilter = document.querySelector('#owner-order-status');
 const orderTransitions = {pending:['accepted','cancelled'],accepted:['preparing','cancelled'],preparing:['ready'],ready:['completed']};
 let ownerOrders = [];
+// Context for returns / refunds (public/order-refunds.js).
+const refundCtx = () => ({ api, restaurantId, money: ownerMoney, refresh, isOwner: document.body.dataset.role === 'admin', setStatus: text => { status.textContent = text; }, refundedFor: id => ownerOrders.find(o => Number(o.id) === Number(id))?.refunded_minor || 0 });
 orderSearch.addEventListener('input', renderOwnerOrders);
 orderFilter.addEventListener('change', renderOwnerOrders);
 const ownerGlobalSearch=document.querySelector('#owner-global-search');
@@ -393,6 +396,7 @@ function orderCard(order, labels, methods, payments) {
  const payTag = money.querySelector('.tag');
  if (payTag) { const short = payTag.cloneNode(true); short.classList.add('oc-pay'); if (order.payment_state === 'submitted') short.classList.add('needs-check'); bottom.append(short); }
  if (order.delivery_instructions) bottom.append(ownerText('span', '📝', 'oc-flag'));
+ window.mkRefunds?.decorate({ order, details, bottom, ctx: refundCtx() });
  const acts = ownerText('span', '', 'oc-acts');
  const actions = ownerText('div', '', 'actions');
  const transitions = orderTransitions[order.status] ?? [];
