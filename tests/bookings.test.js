@@ -188,7 +188,7 @@ test('super admin: one page per type of business', () => {
 
 test('pages batch: today, calendar, deals, AI receptionist, restaurant customers', () => {
   const html = readFileSync('public/restaurant.html', 'utf8');
-  for (const id of ['id="today"', 'id="calendar"', 'id="deals"', 'id="ai-receptionist"', 'href="#today"', 'href="#calendar"', 'href="#ai-receptionist"']) assert.ok(html.includes(id), id);
+  for (const id of ['id="today"', 'id="calendar"', 'id="deals"', 'id="ai-receptionist"', 'id="ai-calling"', 'href="#today"', 'href="#calendar"', 'href="#ai-receptionist"', 'href="#ai-calling"']) assert.ok(html.includes(id), id);
   assert.match(html, /<a href="#customers">/);
   const ui = readFileSync('public/bookings.js', 'utf8');
   for (const bit of ['loadToday', 'loadCalendar', 'av-grid', 'loadDeals', "category: 'Deals'", 'loadAi', 'order-customers']) assert.ok(ui.includes(bit), bit);

@@ -95,7 +95,7 @@
     });
     more.append(reset, remove);
     box.replaceChildren(status, settings, el('strong', null, 'Steps'), steps, fwd, more);
-    if (line.status !== 'connected') poll = setInterval(() => { if (location.hash === '#ai-receptionist' && !document.hidden) load(); }, 15000);
+    if (line.status !== 'connected') poll = setInterval(() => { if (location.hash === '#ai-calling' && !document.hidden) load(); }, 15000);
   }
 
   async function load() {
@@ -116,5 +116,5 @@
       finally { event.target.disabled = false; }
     });
   });
-  window.addEventListener('hashchange', () => { if (location.hash === '#ai-receptionist') load(); });
+  window.addEventListener('hashchange', () => { if (location.hash === '#ai-calling') load(); });
 })();

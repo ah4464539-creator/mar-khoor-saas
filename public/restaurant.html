@@ -62,7 +62,8 @@
    <a data-admin-only href="#reports" data-biz-only><svg aria-hidden="true"><use href="#i-chart"/></svg><span>Reports</span></a>
    <a href="#customers"><svg aria-hidden="true"><use href="#i-users"/></svg><span data-biz-label="customers">Customers</span></a>
    <a data-admin-only href="#booking-setup" data-biz-nav="setup"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span data-biz-label="setup">Services &amp; hours</span></a>
-   <a data-admin-only href="#ai-receptionist"><svg aria-hidden="true"><use href="#i-chat"/></svg><span data-biz-label="ai">AI receptionist</span></a>
+   <a data-admin-only href="#ai-receptionist"><svg aria-hidden="true"><use href="#i-chat"/></svg><span>WhatsApp AI</span></a>
+   <a data-admin-only href="#ai-calling"><svg aria-hidden="true"><use href="#i-phone"/></svg><span>AI Calling</span></a>
    <a data-admin-only href="#payment-methods"><svg aria-hidden="true"><use href="#i-wallet"/></svg><span>Payment methods</span></a>
    <a data-admin-only href="#deals" data-food-only><svg aria-hidden="true"><use href="#i-sparkle"/></svg><span>Deals</span></a>
    <a data-admin-only href="#menu-management" data-food-only><svg aria-hidden="true"><use href="#i-menu"/></svg><span>Menu &amp; items</span></a>
@@ -247,13 +248,25 @@
  </div>
  <div class="bk-tiles dl-list" id="dl-list"></div>
 </section>
-<section class="owner-view owner-message-view" id="ai-receptionist" data-title="AI receptionist" hidden>
- <h2 tabindex="-1" class="visually-hidden">AI receptionist</h2>
+<section class="owner-view owner-message-view" id="ai-receptionist" data-title="WhatsApp AI" hidden>
+ <h2 tabindex="-1" class="visually-hidden">WhatsApp AI</h2>
  <div class="bk-setup">
   <section class="card card-pad bk-card"><div class="card-head"><div><h2>WhatsApp AI</h2><p class="small muted">Answers customers on your WhatsApp number in their language.</p></div></div>
    <label class="check"><input type="checkbox" id="ai-wa-on"> <span>AI replies on WhatsApp</span></label>
    <p class="small" id="ai-wa-note"></p>
    <a class="btn btn-ghost btn-sm" href="#whatsapp-inbox-view">Open WhatsApp inbox</a></section>
+  <section class="card card-pad bk-card"><div class="card-head"><div><h2>What the AI should know</h2><p class="small muted">Short facts and wishes for WhatsApp AI and AI calls, for example: "Parking is free behind the building. We do not take card. Ask new patients to bring old reports."</p></div></div>
+   <textarea class="input" id="ai-notes" rows="5" maxlength="1000"></textarea>
+   <div class="bk-inline ai-save"><span class="small muted" id="ai-notes-count"></span><button type="button" class="btn btn-primary" id="ai-notes-save">Save notes</button></div>
+   <p class="small" id="ai-notes-note" role="status"></p></section>
+  <section class="card card-pad bk-card" id="privacy-card"><div class="card-head"><div><h2>Privacy</h2><p class="small muted">How long customer WhatsApp messages and AI call transcripts are kept. After that the text is deleted automatically; orders, bookings and dates stay. <a href="/privacy.html" target="_blank" rel="noopener">Privacy policy</a></p></div></div>
+   <div class="bk-inline"><select class="input" id="privacy-days"></select><button type="button" class="btn btn-ghost btn-sm" id="privacy-save">Save</button></div>
+   <p class="small" id="privacy-note" role="status"></p></section>
+ </div>
+</section>
+<section class="owner-view owner-message-view" id="ai-calling" data-title="AI Calling" hidden>
+ <h2 tabindex="-1" class="visually-hidden">AI Calling</h2>
+ <div class="bk-setup">
   <section class="card card-pad bk-card"><div class="card-head"><div><h2>AI phone calls</h2><p class="small muted">The AI Caller answers your number. Set the reception phone it transfers callers to.</p></div></div>
    <div class="bk-inline"><input class="input" id="ai-transfer" type="tel" maxlength="20" placeholder="+ country code and number"><button type="button" class="btn btn-ghost btn-sm" id="ai-transfer-save">Save</button></div>
    <p class="small" id="ai-transfer-note"></p></section>
@@ -266,14 +279,8 @@
    </div>
    <p class="small" id="own-line-note" role="status"></p>
    <div id="own-line-details" translate="no"></div></section>
-  
-  <section class="card card-pad bk-card"><div class="card-head"><div><h2>What the AI should know</h2><p class="small muted">Short facts and wishes for WhatsApp AI and AI calls, for example: "Parking is free behind the building. We do not take card. Ask new patients to bring old reports."</p></div></div>
-   <textarea class="input" id="ai-notes" rows="5" maxlength="1000"></textarea>
-   <div class="bk-inline ai-save"><span class="small muted" id="ai-notes-count"></span><button type="button" class="btn btn-primary" id="ai-notes-save">Save notes</button></div>
-   <p class="small" id="ai-notes-note" role="status"></p></section>
-  <section class="card card-pad bk-card" id="privacy-card"><div class="card-head"><div><h2>Privacy</h2><p class="small muted">How long customer WhatsApp messages and AI call transcripts are kept. After that the text is deleted automatically; orders, bookings and dates stay. <a href="/privacy.html" target="_blank" rel="noopener">Privacy policy</a></p></div></div>
-   <div class="bk-inline"><select class="input" id="privacy-days"></select><button type="button" class="btn btn-ghost btn-sm" id="privacy-save">Save</button></div>
-   <p class="small" id="privacy-note" role="status"></p></section>
+  <section class="card card-pad bk-card"><div class="card-head"><div><h2>Call history</h2><p class="small muted">Every call the AI answered: who called, how long, and any order or booking it took. The AI uses the same notes as WhatsApp AI ("What the AI should know").</p></div></div>
+   <div class="bk-inline"><a class="btn btn-ghost btn-sm" href="#call-history">Open AI calls</a><a class="btn btn-ghost btn-sm" href="#ai-receptionist">Edit AI notes</a></div></section>
  </div>
 </section>
 <section class="owner-view owner-message-view" id="housekeeping" data-title="Housekeeping" hidden>
@@ -700,13 +707,13 @@
 <script src="/online-payments.js?v=20261126-2"></script>
 <script src="/phone-input.js?v=20261128-2"></script>
 <script src="/privacy-settings.js?v=20261126-1"></script>
-<script src="/own-line.js?v=20261213-virtual"></script>
+<script src="/own-line.js?v=20261213-aipages"></script>
 <script src="/whatsapp-connect.js?v=20261213-1"></script>
 <script src="/call-forwarding.js?v=20261122-1"></script>
 <script src="/local-number.js?v=20261213-virtual"></script>
 <script src="/site-content.js?v=20261122-1"></script>
 <script src="/owner-app.js?v=20261122-2"></script>
-<script src="/bookings.js?v=20261122-12"></script>
+<script src="/bookings.js?v=20261213-aipages"></script>
 <script src="/call-history.js?v=20261126-1"></script>
 <script src="/broadcasts.js?v=20261211-1"></script>
 <script type="module" src="/restaurant.js?v=20261213-virtual"></script>

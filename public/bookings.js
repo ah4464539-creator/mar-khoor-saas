@@ -35,8 +35,8 @@
     document.querySelectorAll('[data-biz-label="customers"]').forEach(n => { n.textContent = c.people; });
     document.querySelectorAll('[data-biz-label="today"]').forEach(n => { n.textContent = c.today; });
     document.querySelectorAll('[data-biz-label="ai"]').forEach(n => { n.textContent = c.ai; });
-    $('today')?.setAttribute('data-title', c.today); $('ai-receptionist')?.setAttribute('data-title', c.ai);
-    const heads = { '#today': c.today, '#ai-receptionist': c.ai };
+    $('today')?.setAttribute('data-title', c.today);
+    const heads = { '#today': c.today };
     if (heads[location.hash]) { const h = document.querySelector('#owner-heading'); if (h) h.textContent = heads[location.hash]; }
     const thead = document.querySelector('.cu-table thead tr');
     if (thead) thead.replaceChildren(...(type() === 'restaurant' ? ['Name', 'Phone', 'Orders', 'Completed', 'Cancelled', 'Spent', 'Last order'] : ['Name', 'Phone', 'Bookings', 'Visits', 'Missed', 'Spent', 'Last visit', 'Next']).map(t => el('th', null, t)));
@@ -686,7 +686,7 @@
     catch (error) { e.target.checked = !on; $('ai-wa-note').textContent = error.message; }
     finally { e.target.disabled = false; }
   }
-  const PAGE_LOADERS = { '#today': () => loadToday(), '#calendar': () => loadCalendar(), '#deals': () => loadDeals(), '#ai-receptionist': () => loadAi() };
+  const PAGE_LOADERS = { '#today': () => loadToday(), '#calendar': () => loadCalendar(), '#deals': () => loadDeals(), '#ai-receptionist': () => loadAi(), '#ai-calling': () => loadAi() };
   async function openCustomer(cu) {
     $('cu-detail').hidden = false; $('cu-detail-title').textContent = cu.name + ' · ' + cu.phone;
     const list = $('cu-detail-list'); list.replaceChildren(el('p', 'muted', 'Loading…'));
