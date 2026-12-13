@@ -147,6 +147,29 @@ export async function linkNumber(pool, { customerId, phoneNumberId }, { env = pr
   return { restaurantId, connected: true, phone_number_id: phoneNumberId, display_phone_number: display, verified_name: name };
 }
 
+/** The owner disconnects a number (to stop the AI on it, or to change to another number).
+ *  Mar-Khoor stops using it at once; Kapso's forwarding webhook is switched off (not deleted), so
+ *  connecting the same number again later turns it back on. The number itself stays the business's. */
+export async function unlinkNumber(pool, restaurantId, phoneNumberId, { env = process.env, fetcher = fetch } = {}) {
+  const id = String(phoneNumberId || '');
+  if (!PHONE_ID.test(id)) throw fail('Missing WhatsApp number', 400);
+  await ensureKapsoTables(pool);
+  const [rows] = await pool.execute('SELECT webhook_id,display_phone_number FROM whatsapp_kapso_numbers WHERE phone_number_id=? AND restaurant_id=? LIMIT 1', [id, restaurantId]);
+  if (!rows.length) throw fail('This WhatsApp number is not connected to your business.', 404);
+  await pool.execute('UPDATE whatsapp_numbers SET active=0 WHERE phone_number_id=? AND restaurant_id=?', [id, restaurantId]);
+  await pool.execute('DELETE FROM whatsapp_kapso_numbers WHERE phone_number_id=? AND restaurant_id=?', [id, restaurantId]);
+  const webhookId = String(rows[0].webhook_id || '');
+  if (webhookId && kapsoConfigured(env)) {
+    try { await kapso(fetcher, env, '/whatsapp/phone_numbers/' + id + '/webhooks/' + encodeURIComponent(webhookId), { method: 'PATCH', body: { whatsapp_webhook: { active: false } } }); }
+    catch (error) { console.warn('Kapso: could not switch off forwarding for …' + id.slice(-4) + ': ' + String(error.message).slice(0, 120)); }
+  }
+  const [left] = await pool.execute('SELECT phone_number_id FROM whatsapp_numbers WHERE restaurant_id=? AND active=1', [restaurantId]);
+  if (!left.length) {
+    try { await pool.execute('UPDATE restaurant_integrations SET status=?,detail=? WHERE restaurant_id=? AND kind=?', ['pending', 'No WhatsApp number connected. Open WhatsApp inbox and click "Connect your WhatsApp number".', restaurantId, 'whatsapp']); } catch { /* setup table may not exist */ }
+  }
+  return { unlinked: true, phone_number_id: id, display_phone_number: rows[0].display_phone_number || null, remaining: left.length };
+}
+
 /** Step 2a (browser): the owner lands back on the dashboard. The query string only says which number to
  *  look at; we link it only if the setup link is the one we made for this business and Kapso confirms it. */
 export async function confirmFromRedirect(pool, restaurantId, query, options = {}) {

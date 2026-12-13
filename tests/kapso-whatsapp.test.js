@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import express from 'express';
 import { kapsoAwareFetch, kapsoMarker, isWhatsAppMediaUrl } from '../src/kapso-fetch.js';
-import { createSetupLink, confirmFromRedirect, handleProjectEvent, linkNumber, verifyKapsoSignature, kapsoConfigured, kapsoStatus } from '../src/kapso.js';
+import { createSetupLink, confirmFromRedirect, handleProjectEvent, linkNumber, verifyKapsoSignature, kapsoConfigured, kapsoStatus, unlinkNumber } from '../src/kapso.js';
 import { tokenForNumber } from '../src/whatsapp-signup-core.js';
 import { integrationRouter } from '../src/integrations.js';
 
@@ -32,6 +32,10 @@ function fakePool({ restaurants = { 4: 'Urban Cafe', 9: 'Other Place' } } = {}) 
     if (q.startsWith('SELECT 1 FROM whatsapp_kapso_numbers')) return [db.kapsoNumbers.has(String(p[0])) ? [{ 1: 1 }] : []];
     if (q.startsWith('SELECT phone_number_id,display_phone_number')) return [[...db.kapsoNumbers].filter(([, n]) => n.restaurant_id === Number(p[0])).map(([id, n]) => ({ phone_number_id: id, display_phone_number: n.display_phone_number, verified_name: n.verified_name }))];
     if (q.startsWith('SELECT phone_number_id FROM whatsapp_numbers WHERE restaurant_id=? AND active=1')) return [[...db.numbers].filter(([, r]) => r === Number(p[0])).map(([id]) => ({ phone_number_id: id }))];
+    if (q.startsWith('SELECT webhook_id,display_phone_number FROM whatsapp_kapso_numbers')) { const n = db.kapsoNumbers.get(p[0]); return [n && n.restaurant_id === Number(p[1]) ? [n] : []]; }
+    if (q.startsWith('UPDATE whatsapp_numbers SET active=0')) { if (db.numbers.get(p[0]) === Number(p[1])) db.numbers.delete(p[0]); return [{ affectedRows: 1 }]; }
+    if (q.startsWith('DELETE FROM whatsapp_kapso_numbers')) { const n = db.kapsoNumbers.get(p[0]); if (n && n.restaurant_id === Number(p[1])) db.kapsoNumbers.delete(p[0]); return [{ affectedRows: 1 }]; }
+    if (q.startsWith('UPDATE restaurant_integrations')) { db.integration = { status: p[0], detail: p[1] }; return [{ affectedRows: 1 }]; }
     if (q.startsWith('SELECT token_enc')) return [[]];
     throw Error('unexpected SQL in test: ' + q.slice(0, 80));
   };
@@ -199,7 +203,29 @@ test('dashboard: Kapso button, return handling and the confirm call', () => {
   assert.match(js, /\/whatsapp\/kapso\/link/);
   assert.match(js, /\/whatsapp\/kapso\/confirm/);
   assert.match(js, /Connect your WhatsApp number/);
+  assert.match(js, /\/whatsapp\/kapso\/unlink/);
+  assert.match(js, /Change number/);
+  assert.match(js, /Disconnect/);
   assert.match(js, /history\.replaceState/);
   const html = readFileSync('public/restaurant.html', 'utf8');
-  assert.match(html, /whatsapp-connect\.js\?v=20261212-1/);
+  assert.match(html, /whatsapp-connect\.js\?v=20261213-1/);
+});
+
+test('disconnect: only the owning business, AI stops, Kapso forwarding switched off, reconnect works', async () => {
+  const pool = fakePool(), kapso = fakeKapso();
+  await createSetupLink(pool, 4, { env, fetcher: kapso.fetcher });
+  await confirmFromRedirect(pool, 4, { setup_link_id: LINK, phone_number_id: '1234567890' }, { env, fetcher: kapso.fetcher });
+  await assert.rejects(unlinkNumber(pool, 9, '1234567890', { env, fetcher: kapso.fetcher }), e => e.status === 404);
+  await assert.rejects(unlinkNumber(pool, 4, 'abc', { env, fetcher: kapso.fetcher }), e => e.status === 400);
+  const result = await unlinkNumber(pool, 4, '1234567890', { env, fetcher: kapso.fetcher });
+  assert.deepEqual(result, { unlinked: true, phone_number_id: '1234567890', display_phone_number: '+92 300 1234567', remaining: 0 });
+  assert.equal(pool.db.numbers.has('1234567890'), false);
+  assert.deepEqual(await kapsoStatus(pool, 4), []);
+  assert.equal(pool.db.integration.status, 'pending');
+  const off = kapso.calls.find(c => c.method === 'PATCH' && /\/1234567890\/webhooks\//.test(c.path));
+  assert.deepEqual(off.body, { whatsapp_webhook: { active: false } });
+  // Connecting the same number again works.
+  await createSetupLink(pool, 4, { env, fetcher: kapso.fetcher });
+  await confirmFromRedirect(pool, 4, { setup_link_id: LINK, phone_number_id: '1234567890' }, { env, fetcher: kapso.fetcher });
+  assert.equal(pool.db.numbers.get('1234567890'), 4);
 });

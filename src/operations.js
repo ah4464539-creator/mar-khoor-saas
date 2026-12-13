@@ -12,7 +12,7 @@ import { notifyCustomerOrderStatus } from './customer-push.js';
 import { vapidKeys, saveSubscription, removeSubscription, deviceCount, pushToRestaurant, getPreferences, savePreferences } from './web-push.js';
 import { getSignupConfig, completeSignup, connectionStatus, tokenForNumber, graphVersion } from './whatsapp-signup-core.js';
 import { isWhatsAppMediaUrl } from './kapso-fetch.js';
-import { kapsoConfigured, createSetupLink, confirmFromRedirect, kapsoStatus } from './kapso.js';
+import { kapsoConfigured, createSetupLink, confirmFromRedirect, kapsoStatus, unlinkNumber } from './kapso.js';
 export function operationsRouter(pool) {
  const router=express.Router();
  const access=async(req,res,next)=>{
@@ -130,6 +130,18 @@ export function operationsRouter(pool) {
   }catch(error){
    console.warn('Kapso confirm failed for restaurant #'+req.restaurantId+': '+String(error.message).slice(0,160));
    res.status(error.status||502).json({error:error.status&&error.status<500?error.message:'Could not confirm the WhatsApp connection yet. Refresh in a minute.'});
+  }
+ });
+ // Disconnect a number connected through Kapso (stop the AI on it, or change to another number).
+ router.post('/restaurants/:restaurantId/whatsapp/kapso/unlink',rateLimit({windowMs:10*60000,max:10,name:'wa-kapso-unlink'}),express.json({limit:'4kb'}),async(req,res)=>{
+  try{
+   const result=await unlinkNumber(pool,req.restaurantId,req.body?.phone_number_id);
+   await audit(pool,{actorUserId:req.user.id,restaurantId:req.restaurantId,action:'whatsapp.kapso_disconnected:'+result.phone_number_id.slice(-6)});
+   console.log('WhatsApp number disconnected for restaurant #'+req.restaurantId);
+   res.json(result);
+  }catch(error){
+   console.warn('Kapso unlink failed for restaurant #'+req.restaurantId+': '+String(error.message).slice(0,160));
+   res.status(error.status||503).json({error:error.status&&error.status<500?error.message:'Could not disconnect the number. Please try again.'});
   }
  });
  // Order alerts on the owner's phone (Web Push).
