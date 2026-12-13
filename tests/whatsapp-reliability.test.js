@@ -15,7 +15,7 @@ test('replies match the customer language: Urdu, Roman Urdu, English, Arabic', (
   assert.equal(detectLanguage('I want the main course, do you deliver?'), 'en');
   assert.equal(detectLanguage('👍'), null);
   assert.match(languageRule('roman_ur'), /Roman Urdu/);
-  assert.equal(languageRule(null), '');
+  assert.match(languageRule(null), /whatever it is/);
 });
 
 test('only an exact STOP / band karo keyword changes consent', () => {

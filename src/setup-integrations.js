@@ -52,15 +52,27 @@ const label = kind => ({ whatsapp: 'Business WhatsApp', ai_caller: 'AI Caller', 
 
 export async function getIntegrations(pool, restaurantId) {
   const [rows] = await pool.execute('SELECT kind,mode,value,status,detail,updated_at FROM restaurant_integrations WHERE restaurant_id=?', [restaurantId]);
-  // A number linked later (e.g. through Kapso) does not touch the setup row: mark it connected here.
-  const wa = rows.find(row => row.kind === 'whatsapp' && row.status === 'pending');
+  // A number linked later (e.g. through Kapso) does not touch the setup row: show the number that is
+  // actually linked, not the one typed at registration (they can differ).
+  const wa = rows.find(row => row.kind === 'whatsapp' && row.status !== 'skipped');
   if (wa) {
     try {
       const [numbers] = await pool.execute('SELECT phone_number_id FROM whatsapp_numbers WHERE restaurant_id=? AND active=1 LIMIT 1', [restaurantId]);
       if (numbers.length) {
-        wa.status = 'connected';
-        wa.detail = 'WhatsApp' + (wa.value ? ' ' + wa.value : '') + ' is linked to your AI Assistant.';
-        await pool.execute('UPDATE restaurant_integrations SET status=?,detail=? WHERE restaurant_id=? AND kind=?', ['connected', wa.detail.slice(0, 500), restaurantId, 'whatsapp']);
+        let linked = null;
+        try {
+          const [kapso] = await pool.execute('SELECT display_phone_number FROM whatsapp_kapso_numbers WHERE restaurant_id=? ORDER BY connected_at DESC LIMIT 1', [restaurantId]);
+          linked = kapso[0]?.display_phone_number || null;
+        } catch { /* no Kapso table */ }
+        const shown = linked || (wa.status === 'pending' ? 'number' : null);
+        if (shown) {
+          const detail = 'WhatsApp ' + shown + ' is linked to your AI Assistant.';
+          if (wa.status !== 'connected' || wa.detail !== detail) {
+            wa.status = 'connected';
+            wa.detail = detail;
+            await pool.execute('UPDATE restaurant_integrations SET status=?,detail=? WHERE restaurant_id=? AND kind=?', ['connected', detail.slice(0, 500), restaurantId, 'whatsapp']);
+          }
+        }
       }
     } catch { /* keep the stored status */ }
   }

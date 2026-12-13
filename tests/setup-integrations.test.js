@@ -27,6 +27,7 @@ function fakePool(seed = {}) {
     if (sql.startsWith('SELECT kind,mode')) return [[...s.rows.values()].filter(r => r.restaurant_id === a[0])];
     if (sql.startsWith('UPDATE restaurant_integrations')) { const r = s.rows.get(a[2] + '|' + a[3]); if (r) Object.assign(r, { status: a[0], detail: a[1] }); return [{ affectedRows: r ? 1 : 0 }]; }
     if (sql.startsWith('SELECT phone_number_id FROM whatsapp_numbers')) return [s.whatsapp.filter(w => w.restaurant_id === a[0])];
+    if (sql.startsWith('SELECT display_phone_number FROM whatsapp_kapso_numbers')) return [(s.kapso || []).filter(k => k.restaurant_id === a[0])];
     if (sql.startsWith('INSERT INTO whatsapp_ai_settings')) { s.aiSettings.set(a[0], true); return [{}]; }
     if (sql.startsWith('SELECT phone_number FROM registration_voice_inventory')) return [s.inventory.filter(i => i.restaurant_id === a[0])];
     if (sql.startsWith('SELECT phone_number FROM restaurant_numbers')) return [s.numbers.filter(n => n.restaurant_id === a[0])];
@@ -146,10 +147,20 @@ test('Business WhatsApp shows connected once a number is linked later (e.g. thro
   await saveSetup(pool, 4, { whatsapp: { mode: 'meta_signup', value: '03056114539' } });
   assert.equal((await getIntegrations(pool, 4)).find(i => i.kind === 'whatsapp').status, 'pending');
   pool.s.whatsapp.push({ restaurant_id: 4, phone_number_id: '1379075845278283' });
+  // The linked number differs from the one typed at registration: show the linked one.
+  pool.s.kapso = [{ restaurant_id: 4, display_phone_number: '+30 694 363 6836' }];
   const wa = (await getIntegrations(pool, 4)).find(i => i.kind === 'whatsapp');
   assert.equal(wa.status, 'connected');
-  assert.match(wa.detail, /03056114539 is linked to your AI Assistant/);
-  assert.equal(pool.s.rows.get('4|whatsapp').status, 'connected');
+  assert.equal(wa.detail, 'WhatsApp +30 694 363 6836 is linked to your AI Assistant.');
+  assert.equal(pool.s.rows.get('4|whatsapp').detail, wa.detail);
+  // A row already marked connected with the registration number is corrected.
+  pool.s.rows.get('4|whatsapp').detail = 'WhatsApp 03056114539 is linked to your AI Assistant.';
+  assert.match((await getIntegrations(pool, 4)).find(i => i.kind === 'whatsapp').detail, /\+30 694 363 6836/);
+  // Without Kapso details it never claims the registration number.
+  pool.s.kapso = [];
+  await saveSetup(pool, 6, { whatsapp: { mode: 'meta_signup', value: '03007654321' } });
+  pool.s.whatsapp.push({ restaurant_id: 6, phone_number_id: '999999' });
+  assert.equal((await getIntegrations(pool, 6)).find(i => i.kind === 'whatsapp').detail, 'WhatsApp number is linked to your AI Assistant.');
   // Another business is not affected.
   await saveSetup(pool, 5, { whatsapp: { mode: 'meta_signup', value: '03001234567' } });
   assert.equal((await getIntegrations(pool, 5)).find(i => i.kind === 'whatsapp').status, 'pending');

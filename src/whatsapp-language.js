@@ -15,10 +15,20 @@ const ARABIC_ONLY = /[ةكيى]/g;
 const LATIN = /[A-Za-z]/g;
 // Frequent Roman Urdu words; English rarely uses them as whole words.
 // Words that are also common English ("main", "do", "ham", "band") are deliberately left out.
+const ENGLISH = new Set(('the a an is are am was were be i you we they he she it my your our this that these those '
+  + 'do does did have has had can could would will should may please want need like get give send show tell '
+  + 'what which who when where why how much many any some there here and or but with without for to of in on at from '
+  + 'yes no ok okay thanks thank hi hello hey good morning evening order menu price delivery pickup table book booking '
+  + 'today tomorrow tonight now time open close closed cost total pay payment cash card').split(' '));
 const ROMAN_URDU = new Set(('hai hain hy kya kia kyun mujhe mujhy muje mera meri mere hum aap apka apki tum chahiye chahye chaiye chahiay '
   + 'karo karna kardo krdo kro karein krein kitna kitne kitni kab kahan kaise kese kaisa nahi nahin nhi haan ji jee bhai bhi '
   + 'acha accha achha theek thik shukriya shukria meherbani mein ke ki ka ko se wala wali waly abhi jaldi dena dedo bhej bhejo '
-  + 'batao bataein btao khana bhook assalam walaikum aoa khuda hafiz yaar wapis').split(' '));
+  + 'batao bataein btao khana bhook assalam walaikum aoa khuda hafiz yaar wapis '
+  // Common short spellings in Pakistani chats ("Menu ma kia ha", "mje koi acha sa menu btao").
+  + 'ha hn ma mai mje mjhe mujy mjy ap apko aapko apne kr kar krna krain krwa krwana krwao karwana '
+  + 'kuch koi sa si bht bohat bahut zaroor thek tha thi rha rhi raha rahi hoga hogi skta skti sakta sakti '
+  + 'kon kaun konsa konsi wo woh ye yeh iska uska iski uski liye lye sath saath dikhao dikha bta btain btaen bataen '
+  + 'chahta chahti chaiye chaye kesa kesi kitny kidhar kidhr idhar udhar aaj kal parson kitnay paisay paise rupay rupees').split(' '));
 
 export function detectLanguage(text) {
   const s = String(text ?? '').slice(0, 2000);
@@ -31,14 +41,33 @@ export function detectLanguage(text) {
   if (latin < 2) return null;
   const words = s.toLowerCase().match(/[a-z]+/g) || [];
   const roman = words.filter(w => ROMAN_URDU.has(w)).length;
-  if (roman >= 2 || (roman === 1 && words.length <= 3)) return 'roman_ur';
-  return 'en';
+  if (roman >= 2 || (roman === 1 && words.length <= 4)) return 'roman_ur';
+  // Only call it English when it reads like English; other Latin-script languages (Punjabi or Pashto in
+  // Latin letters, French, ...) return null so the AI simply mirrors the customer.
+  const english = words.filter(w => ENGLISH.has(w)).length;
+  return english >= Math.max(1, Math.ceil(words.length * 0.3)) ? 'en' : null;
 }
 
 const NAMES = { ar: 'Arabic', ur: 'Urdu (Urdu script)', roman_ur: 'Roman Urdu (Urdu written in English letters, like "aap ka order")', en: 'English' };
 /** One sentence for the AI system prompt. Empty when the language is unknown. */
 export function languageRule(language) {
-  return NAMES[language] ? ' The customer is writing in ' + NAMES[language] + '; reply in the same language and script.' : '';
+  const any = ' Always reply in the language the customer is using, whatever it is; if the customer asks you to use another language, switch to it.';
+  return NAMES[language] ? ' The customer is writing in ' + NAMES[language] + '; reply in the same language and script, unless they ask for another language.' : any;
+}
+
+/** The customer's language for this reply: short replies like "1", "Yes" or "Order it" keep the
+ *  language of the conversation instead of switching it to English. history: [{role, content}] oldest first. */
+export function conversationLanguage(text, history = []) {
+  const now = detectLanguage(text);
+  const words = (String(text ?? '').toLowerCase().match(/[a-z\u0600-\u06ff]+/g) || []).length;
+  if (now && !(now === 'en' && words <= 3)) return now;
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i]?.role !== 'user') continue;
+    const earlier = detectLanguage(history[i].content);
+    if (earlier && earlier !== 'en') return earlier;
+    if (earlier === 'en' && (String(history[i].content).match(/[a-z]+/gi) || []).length > 3) return 'en';
+  }
+  return now;
 }
 
 // ---- Consent (opt-out / opt-in) ----
