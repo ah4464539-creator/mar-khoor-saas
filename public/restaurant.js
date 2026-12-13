@@ -1173,7 +1173,8 @@ const AI_CALLING_PAUSED_TEXT = 'AI Calling is coming soon in your country. Your 
 function pauseAiCaller() {
  const item = document.querySelector('.setup-item[data-kind="ai_caller"]');
  if (!item) return;
- const paused = setupCountry === 'PK';
+ // The server decides (AI_CALLING_PAUSED_COUNTRIES); older servers did not send the flag, so fall back to PK.
+ const paused = setupCallingPaused;
  for (const field of item.querySelectorAll('.field, #setup-local-number')) field.hidden = paused;
  const skip = setupForm.elements.ai_caller_skip;
  if (paused && skip) { skip.checked = true; skip.closest('label').hidden = true; }
@@ -1270,14 +1271,15 @@ async function showLocalNumberCard() {
   const data = await api('/api/restaurants/' + restaurantId + '/local-number');
   const status = data.local_number?.status;
   // Shown to every business (the default way to get AI calls), except where AI Calling is paused.
-  card.hidden = Boolean(data.paused) || setupCountry === 'PK';
+  card.hidden = Boolean(data.paused) || setupCallingPaused;
   if (!card.hidden) window.mkLocalNumber.render(box, { api, restaurantId, onUseOwn: showOwnLine });
  } catch { card.hidden = true; }
 }
 
-var setupCountry = '';
+var setupCountry = '', setupCallingPaused = false;
 async function loadSetup(restaurant) {
  setupCountry = restaurant.country_code || '';
+ setupCallingPaused = typeof restaurant.ai_calling_paused === 'boolean' ? restaurant.ai_calling_paused : setupCountry === 'PK';
  window.mkPhone?.setDefaultCountry(setupCountry);
  const selection = ++setupSelection;
  setupPanel.hidden = restaurant.role !== 'admin';
