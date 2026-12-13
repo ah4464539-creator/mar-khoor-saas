@@ -140,3 +140,17 @@ test('Pakistan: AI Caller is "coming soon" (paused) and nothing is looked up or 
   assert.match(caller.detail, /coming soon/);
   assert.equal(assigned, false);
 });
+
+test('Business WhatsApp shows connected once a number is linked later (e.g. through Kapso)', async () => {
+  const pool = fakePool();
+  await saveSetup(pool, 4, { whatsapp: { mode: 'meta_signup', value: '03056114539' } });
+  assert.equal((await getIntegrations(pool, 4)).find(i => i.kind === 'whatsapp').status, 'pending');
+  pool.s.whatsapp.push({ restaurant_id: 4, phone_number_id: '1379075845278283' });
+  const wa = (await getIntegrations(pool, 4)).find(i => i.kind === 'whatsapp');
+  assert.equal(wa.status, 'connected');
+  assert.match(wa.detail, /03056114539 is linked to your AI Assistant/);
+  assert.equal(pool.s.rows.get('4|whatsapp').status, 'connected');
+  // Another business is not affected.
+  await saveSetup(pool, 5, { whatsapp: { mode: 'meta_signup', value: '03001234567' } });
+  assert.equal((await getIntegrations(pool, 5)).find(i => i.kind === 'whatsapp').status, 'pending');
+});
