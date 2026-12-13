@@ -48,6 +48,12 @@ planSelect.addEventListener('change', rememberPlan);
 cycleSelect.addEventListener('change', rememberPlan);
 country.addEventListener('change', rememberPlan);
 if (/^[A-Z]{2}$/.test(chosen.get('country') || '') && [...country.options].some(option => option.value === chosen.get('country'))) country.value = chosen.get('country');
+else if (!country.value) {
+  // Show everything for the visitor's own area from the start (currency, prices, phone code):
+  // guess the country from the device time zone, then the browser language. The owner can change it.
+  const guess = guessCountry();
+  if (guess && [...country.options].some(option => option.value === guess)) country.value = guess;
+}
 rememberPlan();
 
 form.addEventListener('submit', async event => {
@@ -154,3 +160,26 @@ previous.addEventListener('click', () => changeStage(stage - 1));
   };
   document.querySelectorAll('input[name="business_type"]').forEach(r => r.addEventListener('change', sync)); sync();
 })();
+
+function guessCountry() {
+  const ZONES = { 'Asia/Karachi': 'PK', 'Asia/Dubai': 'AE', 'Asia/Riyadh': 'SA', 'Asia/Qatar': 'QA', 'Asia/Bahrain': 'BH', 'Asia/Kuwait': 'KW', 'Asia/Muscat': 'OM',
+    'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN', 'Asia/Dhaka': 'BD', 'Asia/Kathmandu': 'NP', 'Asia/Colombo': 'LK', 'Asia/Kabul': 'AF', 'Asia/Tehran': 'IR',
+    'Asia/Istanbul': 'TR', 'Europe/Istanbul': 'TR', 'Asia/Singapore': 'SG', 'Asia/Kuala_Lumpur': 'MY', 'Asia/Jakarta': 'ID', 'Asia/Manila': 'PH', 'Asia/Bangkok': 'TH',
+    'Asia/Tokyo': 'JP', 'Asia/Seoul': 'KR', 'Asia/Shanghai': 'CN', 'Asia/Hong_Kong': 'HK', 'Africa/Cairo': 'EG', 'Africa/Lagos': 'NG', 'Africa/Nairobi': 'KE',
+    'Africa/Johannesburg': 'ZA', 'Africa/Casablanca': 'MA', 'Europe/London': 'GB', 'Europe/Dublin': 'IE', 'Europe/Athens': 'GR', 'Europe/Berlin': 'DE',
+    'Europe/Paris': 'FR', 'Europe/Madrid': 'ES', 'Europe/Rome': 'IT', 'Europe/Amsterdam': 'NL', 'Europe/Brussels': 'BE', 'Europe/Vienna': 'AT', 'Europe/Zurich': 'CH',
+    'Europe/Stockholm': 'SE', 'Europe/Oslo': 'NO', 'Europe/Copenhagen': 'DK', 'Europe/Helsinki': 'FI', 'Europe/Warsaw': 'PL', 'Europe/Prague': 'CZ',
+    'Europe/Budapest': 'HU', 'Europe/Bucharest': 'RO', 'Europe/Sofia': 'BG', 'Europe/Lisbon': 'PT', 'Asia/Nicosia': 'CY', 'Europe/Nicosia': 'CY',
+    'America/Toronto': 'CA', 'America/Vancouver': 'CA', 'America/Mexico_City': 'MX', 'America/Sao_Paulo': 'BR', 'America/Argentina/Buenos_Aires': 'AR',
+    'Australia/Sydney': 'AU', 'Australia/Melbourne': 'AU', 'Pacific/Auckland': 'NZ' };
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (ZONES[zone]) return ZONES[zone];
+    if (/^America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Anchorage|Detroit)$|^Pacific\/Honolulu$/.test(zone)) return 'US';
+  } catch { /* no time zone */ }
+  for (const tag of navigator.languages || [navigator.language]) {
+    const region = String(tag || '').split('-')[1];
+    if (/^[A-Z]{2}$/i.test(region || '') && region.toUpperCase() !== 'US') return region.toUpperCase();
+  }
+  return '';
+}

@@ -191,6 +191,9 @@ export async function quoteLocalNumber(pool, restaurantId, deps = localNumberDep
     }
   } catch (error) {
     logTelnyxFailure(deps, 'search', country, error);
+    // Telnyx sells no numbers at all in some countries (e.g. PK): that is "not offered here", not an outage.
+    if (error?.providerStatus === 400 && /no coverage/i.test(String(error?.message ?? '')))
+      return markUnavailable(pool, restaurant, 'No local numbers are offered in ' + country + '.').catch(() => ({ status: 503, body: { error: 'Database unavailable' } }));
     return { status: 502, body: { error: 'Could not check local numbers right now. Try again in a minute.' } };
   }
   if (!choice) return markUnavailable(pool, restaurant, 'No local number with voice in ' + country + '.').catch(() => ({ status: 503, body: { error: 'Database unavailable' } }));
