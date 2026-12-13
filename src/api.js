@@ -1,4 +1,5 @@
 import { categoriesFor } from './bookings.js';
+import { aiCallingPausedIn } from './launch-mode.js';
 import { trackSiteEvent } from './site-analytics.js';
 import { onlinePaymentsAvailable } from './payments/service.js';
 import { getPilotIds, setPilot, workerSwitch, setWorkerSwitch } from './whatsapp-pilot.js';
@@ -208,7 +209,7 @@ export function apiRouter(pool) {
   try {
    const [rows]=await pool.execute('SELECT r.id,r.name,r.slug,r.country_code,r.currency,r.locale,m.role FROM restaurant_members m JOIN restaurants r ON r.id=m.restaurant_id WHERE m.user_id=? ORDER BY r.name',[req.user.id]);
    const cats=await categoriesFor(pool,rows.map(r=>r.id));
-   res.json({restaurants:rows.map(r=>({...r,category:cats.get(Number(r.id))||'restaurant'}))});
+   res.json({restaurants:rows.map(r=>({...r,category:cats.get(Number(r.id))||'restaurant',ai_calling_paused:aiCallingPausedIn(r.country_code)}))});
   } catch {res.status(503).json({error:'Database unavailable'});}
  });
  router.get('/public/restaurants/:slug/menu',async(req,res)=>{
