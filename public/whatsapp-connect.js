@@ -111,6 +111,43 @@
     if (linked) text(status, '✅ Connected: ' + (linked.display_phone_number || 'WhatsApp number') + (linked.verified_name ? ' · ' + linked.verified_name : '') + '. AI replies are on.');
     else text(status, 'Takes about 3 minutes. Use your existing business number: you can keep using the WhatsApp Business app on it. You log in with Facebook, confirm the number, and Mar-Khoor turns on the AI.');
     const form = box.querySelector('.wa-otp'); if (form) form.hidden = true;
+    renderLinkedList(box);
+  }
+  // One row per connected number with Disconnect; "Change number" = disconnect, then connect the new one.
+  function renderLinkedList(box) {
+    let list = box.querySelector('.wa-linked-list');
+    const numbers = config.kapso.numbers || [];
+    if (!numbers.length) { if (list) list.remove(); return; }
+    if (!list) { list = document.createElement('div'); list.className = 'wa-linked-list'; list.style.cssText = 'display:grid;gap:6px'; box.querySelector('.wa-connect-status')?.after(list); }
+    list.replaceChildren(...numbers.map(n => {
+      const row = document.createElement('div'); row.className = 'wa-linked-row'; row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center';
+      const label = document.createElement('span'); label.textContent = (n.display_phone_number || 'WhatsApp number') + (n.verified_name ? ' · ' + n.verified_name : '');
+      const change = document.createElement('button'); change.type = 'button'; change.className = 'btn btn-ghost btn-sm'; change.textContent = 'Change number';
+      const off = document.createElement('button'); off.type = 'button'; off.className = 'btn btn-ghost btn-sm'; off.textContent = 'Disconnect';
+      change.addEventListener('click', () => kapsoUnlink(box, n, true));
+      off.addEventListener('click', () => kapsoUnlink(box, n, false));
+      row.append(label, change, off);
+      return row;
+    }));
+  }
+  async function kapsoUnlink(box, number, thenConnect) {
+    const status = box.querySelector('.wa-connect-status');
+    const shown = number.display_phone_number || 'this number';
+    const question = thenConnect
+      ? 'Change number: ' + shown + ' will be disconnected and the AI will stop replying on it. Then you connect your new number. Continue?'
+      : 'Disconnect ' + shown + '? The AI will stop replying on it. Your WhatsApp number and chats are not deleted, and you can connect it again any time.';
+    if (!window.confirm(question)) return;
+    for (const b of box.querySelectorAll('button')) b.disabled = true;
+    text(status, 'Disconnecting ' + shown + '…');
+    try {
+      await ctx.api('/api/restaurants/' + ctx.restaurantId + '/whatsapp/kapso/unlink', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone_number_id: number.phone_number_id }) });
+      await refresh(false);
+      text(status, shown + ' is disconnected. The AI no longer replies on it.');
+      if (thenConnect) await kapsoConnect(box);
+    } catch (error) {
+      text(status, error.message || 'Could not disconnect the number. Please try again.');
+      for (const b of box.querySelectorAll('button')) b.disabled = false;
+    }
   }
   async function kapsoConnect(box) {
     const status = box.querySelector('.wa-connect-status'), button = box.querySelector('button');
