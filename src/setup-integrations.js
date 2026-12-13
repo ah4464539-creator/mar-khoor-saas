@@ -52,6 +52,18 @@ const label = kind => ({ whatsapp: 'Business WhatsApp', ai_caller: 'AI Caller', 
 
 export async function getIntegrations(pool, restaurantId) {
   const [rows] = await pool.execute('SELECT kind,mode,value,status,detail,updated_at FROM restaurant_integrations WHERE restaurant_id=?', [restaurantId]);
+  // A number linked later (e.g. through Kapso) does not touch the setup row: mark it connected here.
+  const wa = rows.find(row => row.kind === 'whatsapp' && row.status === 'pending');
+  if (wa) {
+    try {
+      const [numbers] = await pool.execute('SELECT phone_number_id FROM whatsapp_numbers WHERE restaurant_id=? AND active=1 LIMIT 1', [restaurantId]);
+      if (numbers.length) {
+        wa.status = 'connected';
+        wa.detail = 'WhatsApp' + (wa.value ? ' ' + wa.value : '') + ' is linked to your AI Assistant.';
+        await pool.execute('UPDATE restaurant_integrations SET status=?,detail=? WHERE restaurant_id=? AND kind=?', ['connected', wa.detail.slice(0, 500), restaurantId, 'whatsapp']);
+      }
+    } catch { /* keep the stored status */ }
+  }
   const byKind = Object.fromEntries(rows.map(row => [row.kind, row]));
   return KINDS.map(kind => byKind[kind]
     ? { kind, mode: byKind[kind].mode, value: byKind[kind].value, status: byKind[kind].status, detail: byKind[kind].detail, updated_at: byKind[kind].updated_at }

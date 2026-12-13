@@ -142,6 +142,8 @@ export async function linkNumber(pool, { customerId, phoneNumberId }, { env = pr
     [phoneNumberId, restaurantId, customerId, display, name, webhookId]);
   await pool.execute('INSERT INTO whatsapp_numbers(phone_number_id,restaurant_id,active) VALUES (?,?,1) ON DUPLICATE KEY UPDATE restaurant_id=VALUES(restaurant_id),active=1', [phoneNumberId, restaurantId]);
   await pool.execute('INSERT INTO whatsapp_ai_settings(restaurant_id,enabled) VALUES (?,TRUE) ON DUPLICATE KEY UPDATE enabled=TRUE', [restaurantId]);
+  // The dashboard's setup box ("Business WhatsApp: Pending") follows the link.
+  try { await pool.execute("UPDATE restaurant_integrations SET status='connected',detail=? WHERE restaurant_id=? AND kind='whatsapp' AND status<>'connected'", [('WhatsApp ' + (display || '') + ' is linked to your AI Assistant.').replace(/  +/g, ' '), restaurantId]); } catch { /* setup table may not exist */ }
   return { restaurantId, connected: true, phone_number_id: phoneNumberId, display_phone_number: display, verified_name: name };
 }
 
